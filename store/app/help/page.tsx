@@ -1,0 +1,18 @@
+import type { Metadata } from 'next'
+import { Shell } from '@/components/Shell'
+import { shopRules } from '@/lib/server/rules'
+import { inr } from '@/lib/settings'
+export const metadata: Metadata = { title: 'Help' }
+export default async function Help() {
+  const settings = await shopRules()
+  return (
+    <Shell><div className="page"><h1>Help</h1><div className="prose">
+      <p className="note">Draft rules for you to approve. A CA or lawyer should check them before launch.</p>
+      <section id="delivery"><h2>Delivery</h2><p>Ready items leave in a day. Items printed for you leave in 2 to 5 days, shown on each product.</p><p>Delivery is free from {inr(settings.freeShippingFrom)}, otherwise {inr(settings.shipping)}. Cash on delivery works up to {inr(settings.codLimit)}.</p></section>
+      <section id="returns"><h2>Cancel, return, refund</h2><ul><li>Cancel free of charge until printing starts.</li><li>Damaged or wrong item: send a photo within 7 days and we replace it or refund you.</li><li>Changed your mind: return shop items unused within 7 days. Return delivery is on you.</li><li>Custom items are made only for you, so they cannot be returned unless they are damaged or wrong.</li><li>Refunds go back the way you paid. For cash on delivery we use your UPI or bank account.</li></ul></section>
+      <section id="contact"><h2>Contact</h2><p>WhatsApp: [your number]<br />Email: [your email]<br />Address: [your business address]</p><p>Complaints: [name of the person in charge]. We answer within 48 hours.</p></section>
+      <section id="privacy"><h2>Privacy</h2><p>We keep your name, address, phone and order history so we can deliver and support your order. Card and UPI details go straight to Razorpay and never reach us. Files you upload are private and used only for your order.</p><p>Write to us to get a copy of your data or to have it deleted. Invoices are kept as long as tax law asks.</p></section>
+      <section id="terms"><h2>Terms</h2><p>Colours can look slightly different on your screen. Fine layer lines are part of 3D printing. Send only designs you have the right to print.</p></section>
+    </div></div></Shell>
+  )
+}

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add a product</title><meta name="claude:search" content="Working demo for Twinix 3D, a 3D printing shop in India. Drop in a 3D model or a product photo and the product page picks its own background, text and button colours, with other choices one tap away. Bold flat colour with a large 3D preview. Files stay in the browser."><script type="module" src="/src/add.js"></script></head><body>
+<main>
+<section class="form" aria-label="Product details">
+<h1>Add a product</h1>
+<label class="drop" id="drop"><input type="file" id="file" accept=".stl,.3mf,.obj,image/*" multiple><b>Drop a 3D model or a photo</b><span>STL, 3MF, OBJ, JPG or PNG</span></label>
+<div class="try"><span>Or try</span><div id="try"></div></div>
+<p id="note" role="status"></p>
+<div class="two"><label>Name<input id="name" maxlength="14" autocomplete="off"></label><label>Price, ₹<input id="price" inputmode="numeric" maxlength="6" autocomplete="off"></label></div>
+<label class="lamp"><input type="checkbox" id="lamp">It lights up</label>
+<fieldset><legend>Filament: <b id="cname"></b></legend><div id="spools"></div></fieldset>
+<fieldset><legend>Theme: <b id="tname"></b></legend><div id="themes"></div><p class="why" id="why"></p></fieldset>
+<div class="facts"><p id="facts"></p><button type="button" id="turn">Turn model</button></div>
+<button type="button" class="cta press" id="post">Post to shop</button>
+</section>
+<section class="view" id="view" aria-label="Live preview of the product page"><div class="bg" id="bgA"></div><div class="bg" id="bgB"></div><p class="logo">twinix</p><h2 id="word"></h2><canvas id="gl"></canvas><div class="dock"><strong id="pprice"></strong><span class="cta fake">Add to bag</span></div></section>
+</main>
+<section class="shelf" id="shelf"><h2>Your shop</h2><p id="empty">Post a product and it appears here. The next one gets a different theme, so the shop never looks repeated.</p><ul id="tiles"></ul></section>
+</body></html>
