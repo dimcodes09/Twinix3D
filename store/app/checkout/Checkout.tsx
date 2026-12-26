@@ -4,10 +4,10 @@ import { L, useGo } from '@/components/L'
 import { Shell } from '@/components/Shell'
 import { Summary } from '@/components/Summary'
 import { Unfinished } from '@/components/Unfinished'
-import { filled, firstProblem, okEmail, okGstin, okPhone, okPin, states } from '@/lib/contact'
+import { filled, firstProblem, okEmail, okGstin, okName, okPhone, okPin, states } from '@/lib/contact'
 import { refOf } from '@/lib/orders'
 import { payIn } from '@/lib/razorpay-window'
-import { inr, settings } from '@/lib/settings'
+import { inr, onlyIn, settings } from '@/lib/settings'
 import { product } from '@/lib/products'
 import { begin, finish, most, numbered, readyIn, setCoupon, totals, useStore } from '@/lib/store'
 import { confirmPayment, placeOrder, type Ask } from './actions'
@@ -16,7 +16,7 @@ const NET = 'We could not reach the shop. Check your internet and press the butt
 type Me = Record<'email' | 'name' | 'phone' | 'line' | 'city' | 'state' | 'pin', string>
 export function Checkout({ me, online, practice }: { me: Me; online: boolean; practice: boolean }) {
   const { bag, coupon } = useStore(), [want, setWant] = useState<'online' | 'cod'>(online ? 'online' : 'cod'), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [before, setBefore] = useState(''), lock = useRef(false), go = useGo()
-  const cod = totals(bag, coupon, 'cod').total <= settings.codLimit, pay = want === 'cod' && !cod && online ? 'online' : want, s = totals(bag, coupon, pay), days = readyIn(bag), stuck = pay === 'cod' ? !cod : !online
+  const cod = totals(bag, coupon, 'cod').total <= settings.codLimit, pay = want === 'cod' && !cod && online ? 'online' : want, s = totals(bag, coupon, pay), days = readyIn(bag), stuck = pay === 'cod' ? !cod : !online, home = onlyIn(settings), places = home ? [home] : states
 
   async function order(d: FormData) {
     const v = (k: string) => String(d.get(k) ?? ''), ask = (key: string, prev?: string): Ask => ({ key, prev, lines: bag, coupon: s.off ? coupon!.code : '', pay, total: s.total, to: { email: v('email'), phone: v('phone'), name: v('name'), line: v('address'), city: v('city'), state: v('state'), pin: v('pin'), gstin: v('gstin') } })
@@ -38,7 +38,7 @@ export function Checkout({ me, online, practice }: { me: Me; online: boolean; pr
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (lock.current) return
-    const bad = firstProblem(e.currentTarget, { email: [okEmail, 'Check your email address.'], phone: [okPhone, 'Add a 10-digit mobile number.'], name: [filled, 'Add your full name.'], pin: [okPin, 'A pincode has 6 digits, like 411001.'], address: [v => v.trim().length > 4, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'], gstin: [v => !v.trim() || okGstin(v), 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.'] })
+    const bad = firstProblem(e.currentTarget, { email: [okEmail, 'Check your email address.'], phone: [okPhone, 'Add a 10-digit mobile number.'], name: [okName, filled(String(new FormData(e.currentTarget).get('name'))) ? 'Write your name without @, < or long numbers.' : 'Add your full name.'], pin: [okPin, 'A pincode has 6 digits, like 411001.'], address: [v => v.trim().length > 4, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'], gstin: [v => !v.trim() || okGstin(v), 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.'] })
     setErr(bad); setBefore(''); if (bad) return
     if (bag.some(l => l.qty > most(product(l.slug)!, l))) return setErr('Something in your bag sold out. Open your bag to change it.')
     if (stuck) return setErr(online ? 'Choose how to pay.' : `Paying online is not switched on yet, and cash on delivery works up to ${inr(settings.codLimit)}.`)
@@ -55,8 +55,9 @@ export function Checkout({ me, online, practice }: { me: Me; online: boolean; pr
             <fieldset className="form"><legend className="big">Deliver to</legend>
               <div className="row"><label>Full name<input name="name" autoComplete="name" maxLength={80} defaultValue={me.name} /></label><label>Pincode<input name="pin" inputMode="numeric" maxLength={6} autoComplete="postal-code" defaultValue={me.pin} /></label></div>
               <label>House number and street<input name="address" autoComplete="street-address" maxLength={200} defaultValue={me.line} /></label>
-              <div className="row"><label>City<input name="city" autoComplete="address-level2" maxLength={60} defaultValue={me.city} /></label><label>State<select name="state" autoComplete="address-level1" defaultValue={me.state}><option value="" disabled>Choose</option>{states.map(x => <option key={x}>{x}</option>)}</select></label></div>
-              <label>GSTIN<input name="gstin" maxLength={15} autoCapitalize="characters" placeholder="Only for a business invoice" /></label>
+              <div className="row"><label>City<input name="city" autoComplete="address-level2" maxLength={60} defaultValue={me.city} /></label><label>State<select name="state" autoComplete="address-level1" defaultValue={places.includes(me.state) ? me.state : ''}><option value="" disabled>Choose</option>{places.map(x => <option key={x}>{x}</option>)}</select></label></div>
+              {home && <p className="soft">For now we deliver inside {home} only.</p>}
+              {settings.gstin && <label>GSTIN<input name="gstin" maxLength={15} autoCapitalize="characters" placeholder="Only for a business invoice" /></label>}
             </fieldset>
             <fieldset className="form" style={{ gap: 10 }}><legend className="big">Pay</legend>
               <label className="pay"><input type="radio" name="pay" checked={pay === 'online'} disabled={!online} onChange={() => setWant('online')} /><span><b>Pay online{settings.prepaidOff > 0 && `, ${settings.prepaidOff}% off`}</b>{online ? 'UPI, cards or net banking through Razorpay' : 'Not switched on yet'}</span></label>

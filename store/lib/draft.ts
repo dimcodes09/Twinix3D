@@ -2,7 +2,7 @@ import { colours } from './colours'
 import { materials } from './materials'
 import type { Product, Ready } from './products'
 /* What the product editor sends to the server. Checked with the same rules on both sides; the database checks once more. */
-export type Draft = Omit<Product, 'slug' | 'ready' | 'form'> & { live: boolean; cost: number | null; original: string | null; originalName: string | null; ready: Ready[] | null; seen: string | null }
+export type Draft = Omit<Product, 'slug' | 'ready' | 'form'> & { live: boolean; cost: number | null; hsn: string | null; gst: number | null; original: string | null; originalName: string | null; ready: Ready[] | null; seen: string | null }
 const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max
 export const fileName = /^\/files\/p\/([0-9a-f-]{36})\/[a-z0-9-]{4,40}$/
 
@@ -22,6 +22,8 @@ export function problem(d: Draft): string {
   if (!colours.some(c => c.id === d.colour)) return 'Choose a filament colour.'
   if (d.toOrder && !whole(d.days, 1, 60)) return 'Printing can take 1 to 60 days.'
   if (d.cost !== null && !whole(d.cost, 0, 500000)) return 'The making cost must be whole rupees.'
+  if (d.hsn !== null && !/^\d{4}(\d\d){0,2}$/.test(d.hsn)) return 'An HSN code has 4, 6 or 8 digits. Leave it empty to use the one from Settings.'
+  if (d.gst !== null && !whole(d.gst, 0, 40)) return 'The GST rate can be 0 to 40%. Leave it empty to use the one from Settings.'
   if (!whole(d.grams, 0, 20000) || !(d.hours >= 0 && d.hours <= 1000)) return 'Check the grams and hours.'
   if (d.photos.length > 8) return 'Up to 8 photos.'
   if (d.ready) {

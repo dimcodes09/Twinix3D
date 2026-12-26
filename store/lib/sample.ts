@@ -68,4 +68,5 @@ export const demoOrders: OrderView[] = [
   demo('TX1038', '2026-12-23T09:20:00.000Z', 'printing', 0, [['ashta', 'firozi', 1], ['heera', 'raat', 0]]),
   demo('TX0991', '2026-12-08T12:05:00.000Z', 'delivered', 0, [['chand', 'doodh', 0]]),
 ]
-export const day = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+/* a day in India: an order made at 1 am is not from the day before */
+export const day = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T00:00:00+05:30').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })

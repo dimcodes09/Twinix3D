@@ -14,6 +14,8 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:login` | Goes through sign-in, account, admin and a purchase in Chrome. Needs `npm run build`, then `npm start` |
 | `npm run test:products` | Adds, edits and deletes products in Chrome with good, broken and hostile files. Same needs |
 | `npm run test:orders` | Order sums, coupons, last-piece races and payments, straight at the database |
+| `npm run test:invoices` | Stages, invoice numbers and tax, the email queue and reviews, straight at the database. Run it on its own |
+| `npm run test:delivery` | Follows orders from payment to delivery in Chrome, with every email. Same needs, with the practice bank closed |
 | `npm run test:checkout` | Buys things in Chrome: paid, failed, closed, forged, forgotten. Same needs, with the practice bank closed |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
@@ -43,5 +45,19 @@ Once the shop is online, add the webhook `https://your-site/pay/razorpay` in Raz
 In Razorpay's payment capture settings, keep automatic capture on.
 
 Unpaid orders keep their pieces for 20 minutes. The database then puts them back by itself.
+
+## Invoices
+
+Fill in "Your business" in Settings first. Without the name, address and state no order can be packed, because packing makes the invoice. Add the GSTIN only if the business is registered for GST.
+
+## Emails
+
+On this computer every email lands in the test inbox at http://localhost:54324. Nothing leaves the computer.
+
+Once the shop is online:
+
+1. Make a Resend account and add your own domain there. Resend shows which records to add where you bought the domain.
+2. Set `RESEND_API_KEY`, `MAIL_FROM` (an address on that domain), `SITE_URL` and `LINK_SECRET` (any long random text, for the private links to orders) on the server. If one is missing, no email goes out and the Orders page says so.
+3. Let a timer send a POST to `/mail/send` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`. Most emails go out at once. The timer sends the ones that failed the first time.
 
 `.env.local` holds the keys. Never share it or put it online.

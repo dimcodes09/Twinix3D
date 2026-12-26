@@ -14,7 +14,7 @@ else {
   // your other lines, such as real Razorpay test keys, are kept. Without any, payments go to the practice bank (npm run bank)
   const mine = old.split('\n').filter(l => l.trim() && !/^SUPABASE_(URL|PUBLISHABLE_KEY|SECRET_KEY)=/.test(l)), random = () => randomBytes(24).toString('hex')
   if (!mine.some(l => l.startsWith('RAZORPAY_KEY_ID='))) mine.push('RAZORPAY_URL=http://localhost:5191', 'RAZORPAY_KEY_ID=rzp_test_practice', 'RAZORPAY_KEY_SECRET=' + random(), 'RAZORPAY_WEBHOOK_SECRET=' + random())
-  if (!mine.some(l => l.startsWith('CRON_SECRET='))) mine.push('CRON_SECRET=' + random())
+  for (const k of ['CRON_SECRET', 'LINK_SECRET']) if (!mine.some(l => l.startsWith(k + '='))) mine.push(k + '=' + random())
   writeFileSync('.env.local', [`SUPABASE_URL=${s.API_URL}`, `SUPABASE_PUBLISHABLE_KEY=${s.PUBLISHABLE_KEY}`, `SUPABASE_SECRET_KEY=${s.SECRET_KEY}`, ...mine, ''].join('\n'), { mode: 0o600 })
 }
 console.log('Database ready. Test emails arrive at http://localhost:54324')

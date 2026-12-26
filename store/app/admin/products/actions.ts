@@ -21,7 +21,7 @@ export async function saveProduct(raw: Draft & { readyWas?: Ready[] }): Promise<
     const cat = line(raw.cat), d: Draft = {
       id: raw.id, seen: raw.seen && String(raw.seen), live: raw.live === true, name: line(raw.name), what: line(raw.what), about: String(raw.about ?? '').trim(), cat: known.find(k => k.cat.toLowerCase() === cat.toLowerCase())?.cat ?? cat,
       price: n(raw.price), was: raw.was === null ? null : n(raw.was), tag: raw.tag === 'New' || raw.tag === 'Best seller' ? raw.tag : null, hero: raw.hero === true, toOrder: raw.toOrder === true, days: n(raw.days), grams: n(raw.grams), hours: Math.round(n(raw.hours) * 10) / 10,
-      colour: String(raw.colour), light: raw.light === true, plant: raw.plant === true, cost: raw.cost === null ? null : n(raw.cost),
+      colour: String(raw.colour), light: raw.light === true, plant: raw.plant === true, cost: raw.cost === null ? null : n(raw.cost), hsn: raw.hsn ? line(raw.hsn).replace(/\s/g, '') : null, gst: raw.gst == null ? null : n(raw.gst),
       sizes: raw.sizes.slice(0, 7).map(s => ({ name: line(s.name), mm: n(s.mm), add: n(s.add) })), mats: raw.mats.slice(0, 4).map(m => ({ id: m.id, add: n(m.add) })), theme: raw.theme && { kind: raw.theme.kind, bg: raw.theme.bg, ink: raw.theme.ink, word: raw.theme.word, onInk: raw.theme.onInk, name: line(raw.theme.name).slice(0, 30) },
       shot: raw.shot, model: raw.model, photos: raw.photos.slice(0, 9), original: raw.original, originalName: raw.originalName && line(raw.originalName).slice(0, 120), ready: raw.ready && raw.ready.slice(0, 400).map(r => ({ colour: String(r.colour), size: n(r.size), mat: r.mat, qty: n(r.qty) })),
     }
@@ -31,7 +31,7 @@ export async function saveProduct(raw: Draft & { readyWas?: Ready[] }): Promise<
     const { data: was } = d.seen ? await db.from('products').select('form').eq('id', d.id).maybeSingle() : { data: null }
     const { data: slug, error } = await db.rpc('save_product', {
       p: { id: d.id, live: d.live, name: d.name, what: d.what, about: d.about, cat: d.cat, price: d.price, was: d.was, tag: d.tag, hero: d.hero, to_order: d.toOrder, days: d.days, grams: d.grams, hours: d.hours, colour: d.colour, light: d.light, plant: d.plant, sizes: d.sizes, materials: d.mats, theme: d.theme, shot: d.shot, model: d.model, form: d.model ? null : d.shot?.startsWith('/shots/') ? was?.form ?? null : null, photos: d.photos },
-      private_part: { cost: d.cost, original: d.original, original_name: d.originalName, stock_was: Array.isArray(raw.readyWas) ? raw.readyWas.slice(0, 400).map(r => ({ colour: String(r.colour), size: n(r.size), mat: String(r.mat), qty: n(r.qty) })) : null }, stock: d.ready, seen: d.seen,
+      private_part: { cost: d.cost, hsn: d.hsn, gst_rate: d.gst, original: d.original, original_name: d.originalName, stock_was: Array.isArray(raw.readyWas) ? raw.readyWas.slice(0, 400).map(r => ({ colour: String(r.colour), size: n(r.size), mat: String(r.mat), qty: n(r.qty) })) : null }, stock: d.ready, seen: d.seen,
     })
     if (error?.message.includes('changed_elsewhere')) return { error: 'This product was changed in another window. Open it again to see the latest, then make your change.' }
     if (error?.message.includes('stock_moved')) return { error: 'Some of this product was sold while you were editing. Open it again to see the new stock, then make your change.' }
@@ -52,6 +52,7 @@ export async function showProduct(id: string, live: boolean) {
 export async function deleteProduct(id: string) {
   try {
     const { db } = await needToAct('products'), { error, count } = await db.from('products').delete({ count: 'exact' }).eq('id', id)
+    if (error?.message === 'in_an_order') return 'Somebody ordered this, and the order is not packed yet. Pack it first, or hide the product: then nobody new can buy it.'
     if (error || count !== 1) throw error ?? Error('nothing deleted')
     updateTag('products'); revalidatePath('/admin/products'); await tidyFiles(db, id, [])
   } catch (e) { console.error('deleteProduct', e); return DOWN }

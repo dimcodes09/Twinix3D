@@ -59,7 +59,7 @@ test('an order that went through is never made again by a changed second press',
   const k = key(), me = someone(), t = sum(333, 0, 'cod'), one = await good([line(b)], t, { pay: 'cod', key_hash: k, ...me }), n = Number(sql('select count(*) from public.orders'))
   for (const o of [{ key_hash: k, request: 'new street' }, { prev: k }, { prev: k, request: 'new street' }]) { const r = await good([line(b)], t, { pay: 'cod', ...me, ...o }); assert.deepEqual(r, { no: one.no, already: true }) } assert.equal(Number(sql('select count(*) from public.orders')), n)
   const k2 = key(), two = await good([line(b)], sum(333, 0, 'online'), { key_hash: k2, ...me }); await pay(await rz(two), sum(333, 0, 'online')); assert.equal((await good([line(b)], t, { pay: 'cod', prev: k2, request: 'x', ...me })).no, two.no)
-  await owner.rpc('move_order', { p_no: one.no, p_to: 'cancelled' }); await bad('start_over', [line(b)], t, { pay: 'cod', key_hash: k, ...me }); assert.notEqual((await good([line(b)], t, { pay: 'cod', prev: k, ...me })).no, one.no); sql(`update public.product_stock set qty = 3 where product_id = '${b.id}'`)
+  await owner.rpc('move_order', { p_no: one.no, p_from: 'new', p_to: 'cancelled' }); await bad('start_over', [line(b)], t, { pay: 'cod', key_hash: k, ...me }); assert.notEqual((await good([line(b)], t, { pay: 'cod', prev: k, ...me })).no, one.no); sql(`update public.product_stock set qty = 3 where product_id = '${b.id}'`)
 })
 test('payments: once, late, twice, wrong amount', async () => {
   const t = sum(333, 0, 'online'), o = await good([line(b)], t), r = await rz(o), id = 'pay_' + randomBytes(7).toString('hex'); assert.deepEqual([...new Set((await Promise.all(Array.from({ length: 8 }, () => pay(r, t, id)))).map(x => x.data))], ['confirmed']); assert.deepEqual([of(o.no).pays, of(o.no).flags, of(o.no).status], [1, [], 'confirmed'])
@@ -93,7 +93,7 @@ test('orders are seen only by their customer, the owner and the packer. Nobody c
   }
 })
 test('staff confirm and cancel cash orders. Cancelling returns the pieces once', async () => {
-  const p = await thing('OrdCan', {}, 2), t = sum(1000, 0, 'cod'), o = await good([line(p, { qty: 2 })], t, { pay: 'cod' }), move = (db, no, to) => db.rpc('move_order', { p_no: no, p_to: to }); assert.equal(left(p), 0)
+  const p = await thing('OrdCan', {}, 2), t = sum(1000, 0, 'cod'), o = await good([line(p, { qty: 2 })], t, { pay: 'cod' }), move = (db, no, to) => db.rpc('move_order', { p_no: no, p_from: of(no).status, p_to: to }); assert.equal(left(p), 0)
   for (const db of [anon, asha, maker]) assert.ok((await move(db, o.no, 'cancelled')).error, 'anyone can cancel'); assert.ok((await move(packer, o.no, 'delivered')).error); assert.equal((await move(packer, o.no, 'confirmed')).data, 'confirmed'); assert.ok((await move(packer, o.no, 'confirmed')).error); assert.equal((await move(owner, o.no, 'cancelled')).data, 'cancelled'); assert.equal(left(p), 2); assert.ok((await move(owner, o.no, 'cancelled')).error); assert.equal(left(p), 2)
   const paid = await good([line(p)], sum(500, 0, 'online')); await pay(await rz(paid), sum(500, 0, 'online')); assert.equal((await move(owner, paid.no, 'cancelled')).error.message, 'not_possible'); assert.equal(sql(`select count(*) from public.audit_log where target = '${o.no}'`), '2')
 })

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { MINE, view, type Row } from '@/lib/server/orders'
+import { MINE, reviewsFor, view, type Row } from '@/lib/server/orders'
 import { who } from '@/lib/server/supabase'
 import { Account } from './Account'
 export const metadata: Metadata = { title: 'Your account' }
@@ -8,5 +8,6 @@ export default async function Page() {
   const [p, a, o, w] = await Promise.all([s.db.from('profiles').select('name, phone').maybeSingle(), s.db.from('addresses').select('line, city, state, pin').eq('is_default', true).maybeSingle(),
     s.db.from('orders').select(MINE).eq('user_id', s.user.id).not('status', 'in', '(unpaid,expired)').order('created_at', { ascending: false }).limit(100).returns<Row[]>(), s.db.from('wishlist_items').select('products(slug)').eq('user_id', s.user.id).order('created_at', { ascending: false }).returns<{ products: { slug: string } | null }[]>()])
   const bad = p.error ?? a.error ?? o.error ?? w.error; if (bad) throw bad
-  return <Account me={s.user.email!} details={{ name: '', phone: '', line: '', city: '', state: '', pin: '', ...p.data, ...a.data }} orders={o.data!.map(view)} saved={w.data!.flatMap(x => x.products?.slug ?? [])} />
+  const said = await reviewsFor(o.data!)
+  return <Account me={s.user.email!} details={{ name: '', phone: '', line: '', city: '', state: '', pin: '', ...p.data, ...a.data }} orders={o.data!.map(x => ({ ...view(x), reviews: said.get(x.id) }))} saved={w.data!.flatMap(x => x.products?.slug ?? [])} />
 }

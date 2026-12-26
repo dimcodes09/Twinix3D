@@ -1,0 +1,59 @@
+/* What the shop's emails say. Plain functions: they read an order and give back a letter. Everything a customer typed goes through safe(). */
+import { colour } from './colours'
+import { courierName, own, tracking } from './courier'
+import { material } from './materials'
+import { lookOf, type OrderView, type Status } from './orders'
+import { themeOf } from './products'
+import { inr } from './settings'
+
+export type Kind = 'received' | 'confirmed' | 'shipped' | 'tracking' | 'delivered' | 'cancelled' | 'alert' | 'look'
+export type Shop = { name: string; legalName: string; address: string; email: string; test: boolean }
+export type Links = { order: string; invoice: string; admin: string }
+export const mailNames: Record<Kind, string> = { received: 'We have your order', confirmed: 'Order confirmed', shipped: 'On its way', tracking: 'New tracking number', delivered: 'Delivered, with a review link', cancelled: 'Cancelled', alert: 'New order, to the owner', look: 'Look at this, to the owner' }
+/* is the letter still true? The same rule as private.fits in the database */
+export const fits = (k: Kind, s: Status) => k === 'alert' || k === 'look' || (k === 'received' ? s === 'new' : k === 'confirmed' ? ['confirmed', 'printing', 'packed'].includes(s) : k === 'tracking' ? s === 'shipped' : s === k)
+export const safe = (s: unknown) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const line = (s: string) => s.replace(/[\r\n\t]+/g, ' ').trim()
+
+export function letter(kind: Kind, o: OrderView, shop: Shop, to: Links, flags: string[] = []) {
+  const first = line(o.name).split(' ')[0].slice(0, 30), one = o.lines[0], t = themeOf(lookOf(one), one.colour), what = one.name + (o.lines.length > 1 ? ` and ${o.lines.length - 1} more` : '')
+  const cash = o.pay === 'cod' && !o.paid, find = tracking(o.courier, o.tracking), link = find?.url, hand = o.courier === own
+  const days = o.days === 1 ? '1 day' : `about ${o.days} days`, by = hand || !o.courier ? '' : courierName(o.courier), number = o.tracking ? `${by}, number ${o.tracking}` : by
+  const pay = cash ? `Keep ${inr(o.total)} ready for the delivery person.` : ''
+  // subject, big words, sentences, button, second link
+  const [subject, big, say, button, also]: [string, string, string[], [string, string], [string, string]?] = {
+    received: [`We have your order ${o.no}`, 'We have your order.', [`Thank you, ${first}. We call or message you to confirm it before we print anything.`, `After that it leaves us in ${days}. You pay ${inr(o.total)} on delivery.`], ['See your order', to.order]],
+    confirmed: [`Order ${o.no} is confirmed`, 'It is ours to make now.', [`Thank you, ${first}. ${o.paid ? `We have your payment of ${inr(o.total)}.` : 'Your order is confirmed.'} It leaves us in ${days}, and we write again when it does.`, ...(cash ? [`You pay ${inr(o.total)} on delivery.`] : [])], ['Follow your order', to.order]],
+    shipped: [`${what} ${o.lines.length > 1 ? 'are' : 'is'} on the way`, 'On its way to you.', [hand ? 'We bring it to you ourselves.' : number ? `It is with ${number}.` : 'It is with the courier.', ...(link ? [`${find!.fills ? '' : 'Paste the number on the courier’s page. '}It may take a day before it shows anything.`] : []), pay], link ? ['Track the parcel', link] : ['See your order', to.order], link ? ['See your order', to.order] : undefined],
+    tracking: [hand ? `News about your order ${o.no}` : `New tracking number for ${o.no}`, hand ? 'We bring it ourselves.' : 'A new tracking number.', [hand ? 'We bring your order to you ourselves now.' : `Please use this one from now on: ${number || 'no number'}. If you got another number from us, it was not right. Sorry about that.`, pay], link ? ['Track the parcel', link] : ['See your order', to.order], link ? ['See your order', to.order] : undefined],
+    delivered: [`${o.no} is with you. How does it look?`, 'It is with you.', [`We hope you like it, ${first}. If something is broken or wrong, send us a photo within 7 days and we put it right.`, 'Would you tell others how it turned out? Good or bad, both help.'], ['Write a review', to.order]],
+    cancelled: [`Order ${o.no} is cancelled`, 'Your order is cancelled.', ['We will not make or send it, and you have nothing to pay.', shop.email ? 'Did you not ask for this? Reply to this email.' : 'Did you not ask for this? Tell us through the Help page of the shop.'], ['See your order', to.order]],
+    alert: [`New order ${o.no}, ${inr(o.total)}, ${o.pay === 'cod' ? 'cash on delivery' : 'paid'}`, `New order: ${inr(o.total)}`, [`${o.no} from ${line(o.name)}, ${line(o.place)}.`, o.pay === 'cod' ? 'Cash on delivery. Call or message the customer before you print.' : 'Paid online.'], ['Open it in the admin', to.admin]],
+    look: [`Please look at order ${o.no}`, 'Something needs you.', [`${o.no} from ${line(o.name)}.`, ...flags], ['Open it in the admin', to.admin]],
+  }[kind] as never
+  const words = say.filter(Boolean).map(line), staff = kind === 'alert' || kind === 'look', bills = !staff && o.invoice && kind !== 'cancelled' ? [`Invoice ${o.invoice}`, to.invoice] as const : null
+  const items = o.lines.map(l => ({ n: `${l.qty} × ${line(l.name)}`, d: `${colour(l.colour).name}, ${line(l.sizeName).toLowerCase()}, ${material(l.mat).name}`, p: inr(l.price * l.qty) }))
+  const sums = [...(o.couponOff ? [[`Coupon ${o.coupon}`, '−' + inr(o.couponOff)]] : []), ...(o.prepaidOff ? [['Paying online', '−' + inr(o.prepaidOff)]] : []), ['Delivery', o.shipping ? inr(o.shipping) : 'Free'], [o.paid ? 'Paid' : kind === 'delivered' ? 'Total, cash on delivery' : 'To pay', inr(o.total)]]
+  const showSums = !['cancelled', 'tracking', 'look'].includes(kind)
+  const foot = staff ? [`Sent to the owner of ${shop.name}.`] : [`You get this because you ordered at ${shop.name}.${shop.email ? ' Questions? Just reply.' : ''}`, [shop.legalName, shop.address].filter(Boolean).map(line).join(', ')].filter(Boolean)
+  const test = shop.test ? 'Test shop: nothing is sold, sent or charged.' : ''
+  const p = (s: string, css = '') => `<p style="margin:0 0 14px;font-size:17px;line-height:1.5;${css}">${safe(s)}</p>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light only"><title>${safe(subject)}</title></head>
+<body style="margin:0;padding:0;background:${t.bg}"><div style="background:${t.bg};padding:28px 14px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1c1420"><table role="presentation" align="center" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;margin:0 auto"><tr><td>
+<p style="margin:0 6px 22px;font-size:20px;font-weight:800;color:${t.ink}">${safe(shop.name)}</p>
+<h1 style="margin:0 6px 26px;font-family:'Arial Black','Segoe UI Black',Arial,sans-serif;font-size:38px;line-height:1.05;font-weight:900;letter-spacing:-.02em;color:${t.ink}">${safe(big)}</h1>
+<div style="background:#ffffff;border-radius:24px;padding:28px 26px">
+${words.map(w => p(w)).join('\n')}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 26px"><tr><td bgcolor="#1c1420" style="border-radius:99px;mso-padding-alt:15px 26px"><a href="${safe(button[1])}" style="display:inline-block;background:#1c1420;color:#ffffff;font-size:17px;font-weight:700;text-decoration:none;padding:15px 26px;border-radius:99px">${safe(button[0])}</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:16px;line-height:1.4">
+<tr><td colspan="2" style="padding:12px 0;border-top:2px solid #e2dde6;color:#6a6170">Order ${safe(o.no)}</td></tr>
+${items.map(i => `<tr><td style="padding:0 12px 12px 0;vertical-align:top"><b>${safe(i.n)}</b><br><span style="color:#6a6170">${safe(i.d)}</span></td><td align="right" style="padding:0 0 12px;vertical-align:top;white-space:nowrap">${i.p}</td></tr>`).join('\n')}
+${showSums ? sums.map(([a, b], i) => `<tr><td style="padding:${i ? 4 : 12}px 0 4px;${i ? '' : 'border-top:2px solid #e2dde6;'}${i === sums.length - 1 ? 'font-weight:800' : ''}">${safe(a)}</td><td align="right" style="padding:${i ? 4 : 12}px 0 4px;${i ? '' : 'border-top:2px solid #e2dde6;'}${i === sums.length - 1 ? 'font-weight:800' : ''}">${b}</td></tr>`).join('\n') : ''}
+</table>
+${[also, bills].filter(x => !!x).map(([a, b]) => `<p style="margin:16px 0 0;font-size:16px"><a href="${safe(b)}" style="color:#1c1420;font-weight:650">${safe(a)}</a></p>`).join('\n')}
+</div>
+<div style="padding:20px 6px 0;color:${t.ink}">${[...foot, test].filter(Boolean).map(f => `<p style="margin:0 0 6px;font-size:14px;line-height:1.5">${safe(f)}</p>`).join('')}</div>
+</td></tr></table></div></body></html>`
+  const text = [big, '', ...words, '', `${button[0]}: ${button[1]}`, '', `Order ${o.no}`, ...items.map(i => `${i.n}, ${i.d}: ${i.p}`), ...(showSums ? sums.map(([a, b]) => `${a}: ${b}`) : []), '', ...[also, bills].filter(x => !!x).map(([a, b]) => `${a}: ${b}`), ...foot, test].join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
+  return { subject: line(subject).slice(0, 150), html, text }
+}

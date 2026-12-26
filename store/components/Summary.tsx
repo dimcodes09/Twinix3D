@@ -26,7 +26,7 @@ export function Summary({ pay, children }: { pay: 'online' | 'cod'; children?: R
         <div><dt>Delivery</dt><dd>{s.ship ? inr(s.ship) : 'Free'}</dd></div>
         <div className="tot"><dt>To pay</dt><dd>{inr(s.total)}</dd></div>
       </dl>
-      <p className="soft">GST included.{s.ship > 0 && left > 0 && ` Add ${inr(left)} more for free delivery.`}</p>
+      <p className="soft">{settings.gstin ? 'GST included.' : 'Nothing is added later.'}{s.ship > 0 && left > 0 && ` Add ${inr(left)} more for free delivery.`}</p>
       {children}
     </aside>
   )

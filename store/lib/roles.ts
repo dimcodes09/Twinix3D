@@ -1,5 +1,5 @@
 export type Role = 'owner' | 'maker' | 'packer'
-export type Area = '' | 'orders' | 'prints' | 'requests' | 'products' | 'stock' | 'accounts' | 'offers' | 'customers' | 'settings'
+export type Area = '' | 'orders' | 'prints' | 'requests' | 'products' | 'stock' | 'accounts' | 'offers' | 'customers' | 'reviews' | 'settings'
 export const roles: Record<Role, { name: string; can: string; areas: Area[] | 'all' }> = {
   owner: { name: 'Owner', can: 'Everything', areas: 'all' },
   maker: { name: 'Maker', can: 'Print queue and stock', areas: ['prints', 'stock'] },

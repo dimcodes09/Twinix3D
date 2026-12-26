@@ -1,14 +1,17 @@
 'use server'
 import { updateTag } from 'next/cache'
+import { after } from 'next/server'
 import { colours } from '@/lib/colours'
-import { filled, okEmail, okGstin, okPhone, okPin, states, tidyPhone } from '@/lib/contact'
+import { filled, okEmail, okGstin, okName, okPhone, okPin, plain, states, tidyName, tidyPhone } from '@/lib/contact'
 import { okKey, okNo, type Coupon, type OrderView } from '@/lib/orders'
 import { DOWN, tidy } from '@/lib/server/codes'
 import { allow, visitor } from '@/lib/server/limit'
-import { hash, MINE, orderBy, settle, view, type Row } from '@/lib/server/orders'
+import { mailSoon } from '@/lib/server/mail'
+import { hash, orderBy, reviewsFor, settle, theirs, view, type Row } from '@/lib/server/orders'
 import { keyId, newOrder, payOn, paySigned, script } from '@/lib/server/razorpay'
 import { shopRules } from '@/lib/server/rules'
 import { office, writer } from '@/lib/server/supabase'
+import { isPreview, onlyIn } from '@/lib/settings'
 import type { Line } from '@/lib/store'
 
 export type Ask = { key: string; prev?: string; lines: Line[]; coupon: string; pay: 'online' | 'cod'; total: number; to: Record<'email' | 'phone' | 'name' | 'line' | 'city' | 'state' | 'pin' | 'gstin', string> }
@@ -16,6 +19,7 @@ export type Pay = { key: string; order_id: string; amount: number; currency: 'IN
 /* already: an earlier press did go through, under this number. again: this try is used up, start a new one. coupon: what the code is worth now, or null when it is gone */
 export type Placed = { error?: string; coupon?: Coupon | null; again?: true; already?: string; no?: string; pay?: Pay }
 
+const NAME = 'Write your name without @, < or long numbers.'
 const SLOW = 'That is a lot of tries. Please wait a while and try again.'
 async function couponNow(code: string): Promise<Coupon | null> {
   if (!/^[A-Z0-9]{3,16}$/.test(code)) return null
@@ -36,14 +40,16 @@ export async function placeOrder(a: Ask): Promise<Placed> {
     return o?.rz_order && await settle(o.rz_order).catch(e => { console.error('settle', String(e)); return 0 }) ? { already: o.no } : { again: true }
   }
   try {
-    const t = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), to = { email: tidy(a.to?.email), phone: tidyPhone(t(a.to?.phone, 20)), name: t(a.to?.name, 80), line: t(a.to?.line, 200), city: t(a.to?.city, 60), state: t(a.to?.state, 60), pin: t(a.to?.pin, 6), gstin: t(a.to?.gstin, 15).toUpperCase() }
+    const t = (v: unknown, n: number) => plain(String(v ?? '')).replace(/\s+/g, ' ').trim().slice(0, n), to = { email: tidy(a.to?.email), phone: tidyPhone(t(a.to?.phone, 20)), name: t(tidyName(String(a.to?.name ?? '')), 80), line: t(a.to?.line, 200), city: t(a.to?.city, 60), state: t(a.to?.state, 60), pin: t(a.to?.pin, 6), gstin: t(a.to?.gstin, 15).toUpperCase() }
     if (!okEmail(to.email)) return { error: 'Check your email address.' }
     if (!okPhone(to.phone)) return { error: 'Add a 10-digit mobile number.' }
-    if (!filled(to.name)) return { error: 'Add your full name.' }
+    if (!okName(to.name)) return { error: filled(to.name) ? NAME : 'Add your full name.' }
     if (!okPin(to.pin)) return { error: 'A pincode has 6 digits, like 411001.' }
     if (to.line.length < 5) return { error: 'Add your house number and street.' }
     if (!filled(to.city)) return { error: 'Add your city.' }
     if (!states.includes(to.state)) return { error: 'Choose your state.' }
+    const rules = await shopRules(), home = onlyIn(rules); if (!isPreview && !rules.state) return { error: 'The shop is not open for orders yet.' } // the owner has not filled in the business
+    if (home && to.state !== home) { updateTag('rules'); return { error: `For now we deliver inside ${home} only.` } }
     if (to.gstin && !okGstin(to.gstin)) return { error: 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.' }
     if (!okKey(a.key) || (a.prev && !okKey(a.prev)) || !['online', 'cod'].includes(a.pay) || !Number.isInteger(a.total) || !Array.isArray(a.lines) || !a.lines.length || a.lines.length > 30) return { error: DOWN }
     const lines = a.lines.map(l => ({ slug: String(l.slug), colour: String(l.colour), size: Number(l.size), mat: String(l.mat), qty: Number(l.qty) }))
@@ -65,7 +71,7 @@ export async function placeOrder(a: Ask): Promise<Placed> {
     }
     if (o.already) return { already: o.no }
     updateTag('products') // ready pieces went down
-    if (o.status !== 'unpaid') return { no: o.no }
+    if (o.status !== 'unpaid') { after(mailSoon); return { no: o.no } }
     if (o.seconds < 180) return paidAfterAll()
     let rz: string = o.rz_order
     if (!rz) try {
@@ -88,16 +94,9 @@ export async function confirmPayment(no: string, key: string, payment: string, s
 /* key: from the order link. Without one, the signed-in customer's own order. */
 export async function seeOrder(no: string, key?: string): Promise<OrderView | null> {
   try {
-    if (!okNo(no)) return null
-    if (!key) {
-      const db = await writer('shop'), { data: { user } } = await db.auth.getUser(); if (!user) return null
-      const { data, error } = await db.from('orders').select(MINE).eq('no', no).eq('user_id', user.id).returns<Row[]>().maybeSingle(); if (error) throw error
-      return data && view(data)
-    }
-    if (!okKey(key)) return null
-    let o = await orderBy(no, hash(key))
-    if (o?.rz_order && !o.paid_at && await allow('settle', no, 30, 30) && await settle(o.rz_order).catch(e => { console.error('settle', String(e)); return 0 })) o = await orderBy(no, hash(key))
-    return o && view(o)
+    let o: Row | null = await theirs(no, key)
+    if (key && o?.rz_order && !o.paid_at && await allow('settle', no, 30, 30) && await settle(o.rz_order).catch(e => { console.error('settle', String(e)); return 0 })) o = await theirs(no, key)
+    return o && { ...view(o), reviews: (await reviewsFor([o])).get(o.id) }
   } catch (e) { console.error('seeOrder', e); throw Error('down') }
 }
 /* order numbers can be guessed, so the email or phone must match too, and guesses are counted */

@@ -1,20 +1,20 @@
 import 'server-only'
 import { redirect } from 'next/navigation'
-import { Staff } from '@/components/Staff'
+import { Staff, type Me } from '@/components/Staff'
 import { homeOf, may, type Area, type Role } from '@/lib/roles'
 import { who, writer } from './supabase'
 
 /* Every admin page goes through here. The database decides the role: see private.staff_role(). */
 export async function need(area: Area) {
   const s = await who('admin', '/admin' + (area && '/' + area)); if (!s) redirect('/admin/login')
-  const { data } = await s.db.rpc('my_role'), role = data as Role | null
+  const [{ data }, todo] = await Promise.all([s.db.rpc('my_role'), s.db.rpc('admin_todo')]), role = data as Role | null
   if (!role) redirect('/admin/login')
   if (!may(role, area)) redirect(homeOf(role))
-  return { db: s.db, id: s.user.id, email: s.user.email!, role }
+  const staff: Me = { role, email: s.user.email!, todo: todo.data ?? {} }
+  return { db: s.db, id: s.user.id, email: s.user.email!, role, staff }
 }
 export async function gate(area: Area, page: React.ReactNode) {
-  const { role, email } = await need(area)
-  return <Staff value={{ role, email }}>{page}</Staff>
+  return <Staff value={(await need(area)).staff}>{page}</Staff>
 }
 /* Every admin action goes through here. An action can be called without opening its page, so it checks again. */
 export async function needToAct(area: Area) {

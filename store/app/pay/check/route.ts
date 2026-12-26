@@ -1,7 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
-import { hash, sweep } from '@/lib/server/orders'
+import { sweep } from '@/lib/server/orders'
+import { fromTimer } from '@/lib/server/timer'
 /* For the hosting timer, once an hour: looks for payments we were not told about. */
-export async function POST(req: Request) {
-  const key = process.env.CRON_SECRET; if (!key || !timingSafeEqual(Buffer.from(hash(req.headers.get('authorization') ?? '')), Buffer.from(hash('Bearer ' + key)))) return new Response('Not allowed', { status: 401 })
-  return Response.json(await sweep(50))
-}
+export async function POST(req: Request) { return fromTimer(req) ? Response.json(await sweep(50)) : new Response('Not allowed', { status: 401 }) }

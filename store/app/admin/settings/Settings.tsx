@@ -2,13 +2,14 @@
 import { useState } from 'react'
 import { Admin } from '@/components/Admin'
 import { roles, type Role } from '@/lib/roles'
+import { states } from '@/lib/contact'
 import type { Rules } from '@/lib/settings'
-import { addPerson, changePerson, resetAuthenticator, saveRules } from './actions'
+import { addPerson, changePerson, resetAuthenticator, saveBusiness, saveRules } from './actions'
 
 type Person = { user_id: string; email: string; role: Role; active: boolean }
 type Entry = { id: number; at: string; actor_email: string | null; action: string; target: string; detail: Record<string, [unknown, unknown]> }
 const net = () => 'We could not reach the shop. Check your internet and try again.'
-const words: Record<string, string> = { name: 'shop name', whatsapp: 'WhatsApp number', free_shipping_from: 'free delivery from', shipping: 'delivery charge', cod_limit: 'cash on delivery limit', prepaid_off: 'online discount', role: 'access', active: 'switched on', email: 'email', off: 'discount, %', min_order: 'lowest order', ends_on: 'last day', max_uses: 'uses in all', once_each: 'once per customer' }
+const words: Record<string, string> = { name: 'shop name', whatsapp: 'WhatsApp number', free_shipping_from: 'free delivery from', shipping: 'delivery charge', cod_limit: 'cash on delivery limit', prepaid_off: 'online discount', role: 'access', active: 'switched on', email: 'email', off: 'discount, %', min_order: 'lowest order', ends_on: 'last day', max_uses: 'uses in all', once_each: 'once per customer', legal_name: 'business name', address: 'address', state: 'state', gstin: 'GSTIN', hsn: 'HSN code', gst_rate: 'GST rate, %', status: 'stage', tracking: 'tracking number', courier: 'courier', review: 'review', reason: 'reason', reply: 'reply' }
 const show = (v: unknown) => v === true ? 'yes' : v === false ? 'no' : v === '' || v == null ? 'empty' : String(v)
 const when = (t: string) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 
@@ -16,7 +17,7 @@ export function Settings({ me, people, log, rules }: { me: string; people: Perso
   return (
     <Admin at="settings" title="Settings" note="Changes here are live in the shop at once">
       <div className="two">
-        <RulesForm rules={rules} />
+        <div style={{ display: 'grid', gap: 44 }}><RulesForm rules={rules} /><BusinessForm rules={rules} /></div>
         <People me={me} people={people} />
       </div>
       <section><h2 style={{ marginBottom: 8 }}>Latest changes and sign-ins</h2>
@@ -39,6 +40,27 @@ function RulesForm({ rules }: { rules: Rules }) {
       <label>Shop name<input name="name" defaultValue={rules.name} maxLength={40} /></label>
       <label>WhatsApp number<input name="whatsapp" type="tel" defaultValue={rules.whatsapp} placeholder="With country code, like 919876543210" /></label>
       <div className="row">{nums.map(([k, n]) => <label key={k}>{n}<input name={k} inputMode="numeric" defaultValue={rules[k]} /></label>)}</div>
+      {say.bad && <p className="err" role="alert">{say.bad}</p>}
+      <button className="btn press" aria-busy={busy} style={{ justifySelf: 'start' }}>{busy ? 'Saving' : 'Save'}</button><p role="status" style={{ fontWeight: 600 }}>{say.ok}</p>
+    </form>
+  )
+}
+function BusinessForm({ rules }: { rules: Rules }) {
+  const [say, setSay] = useState<{ bad?: string; ok?: string }>({}), [busy, setBusy] = useState(false), [gstin, setGstin] = useState(rules.gstin), [state, setState] = useState(rules.state)
+  return (
+    <form className="form" id="business" noValidate onChange={() => setSay({})} onSubmit={async e => {
+      e.preventDefault(); if (busy) return
+      const d = new FormData(e.currentTarget), v = (k: string) => String(d.get(k) ?? ''); setBusy(true)
+      const bad = await saveBusiness({ legalName: v('legalName'), address: v('address'), state: v('state'), email: v('email'), gstin: v('gstin'), hsn: gstin ? v('hsn') : rules.hsn, gstRate: gstin ? (/^\d+$/.test(v('gstRate').trim()) ? Number(v('gstRate')) : NaN) : rules.gstRate }).catch(net)
+      setBusy(false); setSay(bad ? { bad } : { ok: 'Saved. New invoices use this. Older ones stay as they were.' })
+    }}>
+      <div><h2>Your business</h2><p className="soft" style={{ marginTop: 6 }}>Printed on invoices and shown on the Help page. An order cannot be packed without the name, address and state.</p></div>
+      <label>Business name, as registered<input name="legalName" defaultValue={rules.legalName} maxLength={100} autoComplete="organization" /></label>
+      <label>Address with pincode<textarea name="address" defaultValue={rules.address} maxLength={240} style={{ minHeight: 84 }} /></label>
+      <div className="row"><label>State<select name="state" value={state} onChange={e => setState(e.target.value)}><option value="">Choose</option>{states.map(x => <option key={x}>{x}</option>)}</select></label><label>Email for customers<input name="email" type="email" autoCapitalize="none" defaultValue={rules.email} maxLength={254} /></label></div>
+      <label>GSTIN<input name="gstin" value={gstin} maxLength={15} autoCapitalize="characters" autoComplete="off" placeholder="Leave empty if you are not registered" onChange={e => setGstin(e.target.value)} /></label>
+      {gstin ? <><div className="row"><label>GST rate, %<input name="gstRate" inputMode="numeric" defaultValue={rules.gstRate} /></label><label>HSN code<input name="hsn" inputMode="numeric" defaultValue={rules.hsn} maxLength={8} /></label></div><p className="soft">Used for every product that has no rate of its own. 18% and 3926 are for other plastic articles; toys and some others differ. Ask your CA, then set those on the product.</p></>
+        : <p className="note">Without a GSTIN, invoices show no GST{state ? <>, and the shop delivers only inside <b>{state}</b></> : ', and once you choose a state the shop delivers only inside it'}. Selling goods to another state needs GST registration, however small the shop is. Ask your CA.</p>}
       {say.bad && <p className="err" role="alert">{say.bad}</p>}
       <button className="btn press" aria-busy={busy} style={{ justifySelf: 'start' }}>{busy ? 'Saving' : 'Save'}</button><p role="status" style={{ fontWeight: 600 }}>{say.ok}</p>
     </form>

@@ -5,6 +5,7 @@ import { L } from '@/components/L'
 import { Shell } from '@/components/Shell'
 import { Shot } from '@/components/Shot'
 import { Spools } from '@/components/Spools'
+import { Stars } from '@/components/Stars'
 import { Sweep, Word } from '@/components/Sweep'
 import { Tile } from '@/components/Tile'
 import { Toast } from '@/components/Toast'
@@ -13,10 +14,16 @@ import { colour, colours } from '@/lib/colours'
 import { material, type MatId } from '@/lib/materials'
 import { firstPick, has3d, keep, products, readyQty, soldOut, themeOf, vars, wallThemes, type Pick, type Product } from '@/lib/products'
 import { inr, settings } from '@/lib/settings'
+import type { Rating } from '@/lib/server/reviews'
 import { add, most, priceOf, toggleWish, useStore } from '@/lib/store'
 
 const cm = (mm: number) => `${mm / 10} cm`
-export function ProductPage({ p }: { p: Product }) {
+function Reviews({ said }: { said: Rating }) {
+  const [max, setMax] = useState(4)
+  if (!said.many) return <div>No reviews yet. Only people who bought this can write one.</div>
+  return <div><ul className="reviews">{said.list.slice(0, max).map((r, i) => <li key={i}><p><Stars n={r.stars} /></p>{r.say && <p className="said">{r.say}</p>}<p className="soft">{r.name}, {new Date(r.at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}, in {colour(r.colour).name}</p>{r.reply && <p className="reply"><b>{settings.name}</b> {r.reply}</p>}</li>)}</ul>{said.list.length > max && <button type="button" className="link" onClick={() => setMax(max + 10)}>More reviews</button>}<p className="soft" style={{ marginTop: 14 }}>Only people whose order arrived can write one. We show good and bad ones.</p></div>
+}
+export function ProductPage({ p, said }: { p: Product; said: Rating }) {
   keep(p)
   const [w, setW] = useState<Pick>(() => firstPick(p)), [many, setQty] = useState(1), [n, setN] = useState(0), [full, setFull] = useState(false), [on, setOn] = useState(false), [pin, setPin] = useState(''), [place, setPlace] = useState(''), [photo, setPhoto] = useState(0) // photo 0 = the 3D or main picture
   const view = useRef<ViewerApi>(null), now = useRef(w.colour), { wish } = useStore(), t = themeOf(p, w.colour), saved = wish.includes(p.slug), solid = has3d(p), c = w.colour
@@ -48,7 +55,7 @@ export function ProductPage({ p }: { p: Product }) {
           {views > 1 && <div className="thumbs" role="group" aria-label="Pictures">{Array.from({ length: views }, (_, i) => <button key={i} type="button" className="press" aria-pressed={i === photo} aria-label={main && !i ? (solid ? '3D view' : 'Picture') : `Photo ${i + 1 - main}`} onClick={() => setPhoto(i)}>{main && !i ? <Shot p={p} colour={c} /> : <img src={at(i) + '.webp'} alt="" width={64} height={64} loading="lazy" />}</button>)}</div>}
         </div>
         <div className="buy">
-          <div><h2>{p.what}</h2><p className="soft" style={{ marginTop: 12 }}>{p.about}</p></div>
+          <div><h2>{p.what}</h2>{said.many > 0 && <button type="button" className="rating" onClick={() => { const d = document.getElementById('reviews') as HTMLDetailsElement; d.open = true; d.scrollIntoView({ block: 'center' }) }}><b className="num">{said.average.toFixed(1)}</b> <span aria-hidden="true">★</span><span className="vh"> of 5 stars,</span> <span className="link">{said.many} review{said.many === 1 ? '' : 's'}</span></button>}<p className="soft" style={{ marginTop: 12 }}>{p.about}</p></div>
           <p className="price">{inr(price)}{p.was && price === p.price && <><s>{inr(p.was)}</s><em>{inr(p.was - p.price)} off</em></>}</p>
           {!gone && <Spools value={c} onChange={id => choose({ colour: id })} only={shelfOnly} />}
           <fieldset className="opts"><legend>Size: <b>{cm(p.sizes[w.size].mm)} tall</b></legend>{p.sizes.map((s, i) => <button key={i} type="button" className="opt press" aria-pressed={i === w.size} disabled={!p.toOrder && !p.ready.some(r => r.qty && r.size === i)} onClick={() => choose({ size: i })}>{s.name}<small>{cm(s.mm)}, {inr(priceOf(p, { size: i, mat: w.mat }))}</small></button>)}</fieldset>
@@ -66,7 +73,7 @@ export function ProductPage({ p }: { p: Product }) {
           <div>
             <details open><summary>Details</summary><div>{material(w.mat).care}{p.grams > 0 && ` About ${p.grams} g${p.hours ? ` and ${p.hours} hour${p.hours === 1 ? '' : 's'} of printing` : ''} at the ${p.sizes[0].name.toLowerCase()} size.`}</div></details>
             <details><summary>Delivery and returns</summary><div>Free delivery from {inr(settings.freeShippingFrom)}, otherwise {inr(settings.shipping)}. Cash on delivery up to {inr(settings.codLimit)}. If it arrives damaged, send a photo and we replace it. <L className="link" href="/help#returns">Full rules</L></div></details>
-            <details><summary>Reviews</summary><div>No reviews yet. Only people who bought this can write one.</div></details>
+            <details id="reviews"><summary>Reviews{said.many > 0 && ` (${said.many})`}</summary><Reviews said={said} /></details>
           </div>
           <p>Need 20 or more? <L className="link" href={`/bulk#${p.slug}`}>Get a bulk price</L></p>
         </div>

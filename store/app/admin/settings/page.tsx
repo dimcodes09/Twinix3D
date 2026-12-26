@@ -10,5 +10,5 @@ export default async function Page() {
     shopRules(true),
   ])
   if (people.error || log.error) throw people.error ?? log.error
-  return <Staff value={{ role: s.role, email: s.email }}><Settings me={s.id} people={people.data} log={log.data} rules={rules} /></Staff>
+  return <Staff value={s.staff}><Settings me={s.id} people={people.data} log={log.data} rules={rules} /></Staff>
 }
