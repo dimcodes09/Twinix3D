@@ -3,6 +3,7 @@ export const tidyPhone = (v: string) => v.replace(/[\s-]/g, '').replace(/^(\+?91
 export const okPhone = (v: string) => /^[6-9]\d{9}$/.test(tidyPhone(v))
 export const okEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
 export const okPin = (v: string) => /^[1-9]\d{5}$/.test(v)
+export const okGstin = (v: string) => /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/.test(v.trim().toUpperCase())
 /* finds the first field with a problem, focuses it and returns the message */
 export function firstProblem(form: HTMLFormElement, rules: Record<string, [(v: string) => boolean, string]>) {
   const d = new FormData(form)

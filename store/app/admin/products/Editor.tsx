@@ -106,7 +106,7 @@ export function Editor({ id, old }: { id: string; old?: Product & Saved }) {
       const fresh = photos.filter(p => !p.at); if (fresh.length) setMsg('Saving photos…')
       const at = new Map<Photo, string>(); for (const p of fresh) { const n = `${home}photo-${tag()}`; await put('shop', n + '.webp', p.file!); at.set(p, '/files/' + n) }
       d.photos = photos.map(p => p.at ?? at.get(p)!); setMsg('Saving…')
-      const r = await saveProduct(d); if (r.error) throw Error(r.error)
+      const r = await saveProduct({ ...d, readyWas: old?.ready }); if (r.error) throw Error(r.error)
       setDirty(false); setMsg(''); setDone({ slug: r.slug!, live: shown }); scrollTo({ top: 0 })
     } catch (e) { setMsg(''); setBad(e instanceof Error && !/fetch|server|digest/i.test(e.message) ? e.message : 'That did not save. Your changes are still here, try again.') }
     setBusy(false)

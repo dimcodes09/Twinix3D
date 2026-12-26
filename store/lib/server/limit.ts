@@ -10,4 +10,6 @@ export async function allow(what: string, who: string, max: number, minutes: num
   if (error) throw error // if we cannot count, nobody gets in
   return data === true
 }
-export async function visitor() { const h = await headers(); return h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown' }
+/* one home has billions of long (IPv6) addresses, so only the first half counts */
+const home = (ip: string) => { if (!ip.includes(':') || ip.includes('.')) return ip; const [a, b] = ip.toLowerCase().split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : []; return [...x, ...Array(b === undefined ? 0 : Math.max(0, 8 - x.length - y.length)).fill('0'), ...y].slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') }
+export async function visitor() { const h = await headers(); return home(h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown') }

@@ -26,6 +26,12 @@ export async function person(width = 1200) { // a separate browser with its own 
     cookies: async () => (await send('Network.getCookies', { urls: [site + '/', site + '/admin'] }, s)).cookies, setCookie: c => send('Network.setCookie', c, s),
     pic: async n => { if (!shots) return; mkdirSync(shots, { recursive: true }); await wait(250); writeFileSync(join(shots, n + '.png'), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: false }, s)).data, 'base64')) } }
 }
+/* a signed-in member of staff, second step included */
+export async function staff(db, name, role) {
+  const p = await person(), { data } = await db.auth.admin.createUser({ email: mail(name), email_confirm: true }); const { error } = await db.from('staff').insert({ user_id: data.user.id, email: mail(name), role }); if (error) throw error
+  await p.go('/admin/login'); await p.type('input[type=email]', mail(name)); await p.click('Send me a code'); await p.sees('If this email has access'); await p.type('input.code', await codeFor(mail(name))); await p.sees('Set up your second step'); await p.until('document.querySelector(".secret")')
+  await p.type('input.code', totp(await p.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'))); await p.until('location.pathname!=="/admin/login"'); return p
+}
 export async function openChrome() {
   await fetch(site + '/help').catch(() => { throw Error('Start the shop first: npm run build, then npm start') })
   chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--no-first-run'], { stdio: 'ignore' })

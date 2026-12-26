@@ -6,12 +6,15 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 |---|---|
 | `npm run db` | Starts the database. Do this first |
 | `npm run dev` | Starts the shop at http://localhost:5190 |
+| `npm run bank` | Opens the practice bank in a second Terminal window, so paying online works without Razorpay keys |
 | `npm run owner -- you@example.com` | Gives that email full admin access. Once per owner |
 | `npm run owner -- you@example.com --reset` | The same, and clears a lost authenticator |
 | `npm run db:stop` | Stops the database. Your data stays |
 | `npm run test:security` | Attacks the database like an outsider would |
 | `npm run test:login` | Goes through sign-in, account, admin and a purchase in Chrome. Needs `npm run build`, then `npm start` |
 | `npm run test:products` | Adds, edits and deletes products in Chrome with good, broken and hostile files. Same needs |
+| `npm run test:orders` | Order sums, coupons, last-piece races and payments, straight at the database |
+| `npm run test:checkout` | Buys things in Chrome: paid, failed, closed, forged, forgotten. Same needs, with the practice bank closed |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
 
@@ -22,5 +25,23 @@ The admin is at http://localhost:5190/admin.
 Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it.
 
 The ten samples come with the database. `node scripts/models.mjs in.json out.bin [most triangles]` remakes their 3D files.
+
+## Payments
+
+`npm run db` sets up a practice bank for this computer. No money exists in it.
+
+To use Razorpay's own test mode instead:
+
+1. Make a Razorpay account and switch it to Test Mode. Under Account & Settings, API Keys, make a test key. It starts with `rzp_test_`.
+2. In `.env.local`, delete the line `RAZORPAY_URL` and put your own values in `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+3. Restart the shop.
+
+Keys that start with `rzp_live_` are refused until launch. Razorpay cannot reach this computer to say that money arrived. The shop then asks Razorpay itself when the customer returns, on the order page, and when you open Orders in the admin.
+
+Once the shop is online, add the webhook `https://your-site/pay/razorpay` in Razorpay for `payment.authorized`, `payment.captured` and `order.paid`, with the same secret as `RAZORPAY_WEBHOOK_SECRET`. Also let a timer send a POST to `/pay/check` every hour with the header `Authorization: Bearer <CRON_SECRET>`.
+
+In Razorpay's payment capture settings, keep automatic capture on.
+
+Unpaid orders keep their pieces for 20 minutes. The database then puts them back by itself.
 
 `.env.local` holds the keys. Never share it or put it online.

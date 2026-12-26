@@ -1,0 +1,34 @@
+import 'server-only'
+/* The only file that talks to Razorpay. Card and UPI details never pass through here: customers type them into Razorpay's own window. */
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isPreview } from '@/lib/settings'
+
+const { RAZORPAY_URL: other, RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret, RAZORPAY_WEBHOOK_SECRET: hook, SUPABASE_URL: db } = process.env
+const here = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/
+/* practice: the pretend bank on this computer. It can never be used by a shop that is online. */
+export const practice = !!other
+export const payOn = !!(id && secret)
+function check() {
+  if (other && !(here.test(other) && here.test(db ?? ''))) throw Error('RAZORPAY_URL is only for practice on one computer. Remove it.')
+  if (isPreview && id?.startsWith('rzp_live_')) throw Error('Live Razorpay keys are blocked until launch. Use the test keys.')
+  if (!payOn) throw Error('Razorpay keys are missing.')
+}
+export const keyId = id ?? '', script = other ? other + '/v1/checkout.js' : 'https://checkout.razorpay.com/v1/checkout.js'
+
+async function ask<T>(path: string, body?: object): Promise<T> {
+  check()
+  const r = await fetch((other ?? 'https://api.razorpay.com') + '/v1' + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(12000) })
+  if (!r.ok) throw Error(`Razorpay ${path.replace(/\w{10,}/g, '…')}: ${r.status} ${(await r.text()).slice(0, 300)}`)
+  return r.json()
+}
+export type Payment = { id: string; order_id: string; amount: number; currency: string; status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed'; method: string }
+/* Razorpay refuses a reference it has seen, so every try gets its own */
+export const newOrder = (no: string, rupees: number) => ask<{ id: string }>('/orders', { amount: rupees * 100, currency: 'INR', receipt: `${no}-${Date.now().toString(36)}` })
+export const paymentsOf = async (order: string) => (await ask<{ items: Payment[] }>(`/orders/${order}/payments`)).items
+export const capture = (p: Payment) => ask<Payment>(`/payments/${p.id}/capture`, { amount: p.amount, currency: p.currency })
+
+function signed(text: string, given: string, key: string) {
+  const a = Buffer.from(createHmac('sha256', key).update(text).digest('hex')), b = Buffer.from(given); return a.length === b.length && timingSafeEqual(a, b)
+}
+export const paySigned = (order: string, payment: string, sig: string) => !!secret && signed(order + '|' + payment, sig, secret)
+export const hookSigned = (raw: string, sig: string) => !!hook && signed(raw, sig, hook)

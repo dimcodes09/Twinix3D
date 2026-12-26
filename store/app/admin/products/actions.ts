@@ -1,6 +1,7 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
 import { fileName, problem, type Draft } from '@/lib/draft'
+import type { Ready } from '@/lib/products'
 import { DOWN } from '@/lib/server/codes'
 import { needToAct } from '@/lib/server/staff'
 
@@ -13,7 +14,7 @@ async function tidyFiles(db: DB, id: string, keep: string[]) {
     if (old.length) await db.storage.from(box).remove(old)
   } catch (e) { console.error('tidyFiles', e) }
 }
-export async function saveProduct(raw: Draft): Promise<{ error?: string; slug?: string }> {
+export async function saveProduct(raw: Draft & { readyWas?: Ready[] }): Promise<{ error?: string; slug?: string }> {
   try {
     const { db } = await needToAct('products'); if (!uuid.test(raw.id)) return { error: DOWN }
     const { data: known, error: e1 } = await db.from('products').select('cat').limit(1000); if (e1) throw e1
@@ -30,9 +31,10 @@ export async function saveProduct(raw: Draft): Promise<{ error?: string; slug?: 
     const { data: was } = d.seen ? await db.from('products').select('form').eq('id', d.id).maybeSingle() : { data: null }
     const { data: slug, error } = await db.rpc('save_product', {
       p: { id: d.id, live: d.live, name: d.name, what: d.what, about: d.about, cat: d.cat, price: d.price, was: d.was, tag: d.tag, hero: d.hero, to_order: d.toOrder, days: d.days, grams: d.grams, hours: d.hours, colour: d.colour, light: d.light, plant: d.plant, sizes: d.sizes, materials: d.mats, theme: d.theme, shot: d.shot, model: d.model, form: d.model ? null : d.shot?.startsWith('/shots/') ? was?.form ?? null : null, photos: d.photos },
-      private_part: { cost: d.cost, original: d.original, original_name: d.originalName }, stock: d.ready, seen: d.seen,
+      private_part: { cost: d.cost, original: d.original, original_name: d.originalName, stock_was: Array.isArray(raw.readyWas) ? raw.readyWas.slice(0, 400).map(r => ({ colour: String(r.colour), size: n(r.size), mat: String(r.mat), qty: n(r.qty) })) : null }, stock: d.ready, seen: d.seen,
     })
     if (error?.message.includes('changed_elsewhere')) return { error: 'This product was changed in another window. Open it again to see the latest, then make your change.' }
+    if (error?.message.includes('stock_moved')) return { error: 'Some of this product was sold while you were editing. Open it again to see the new stock, then make your change.' }
     if (error) throw error
     updateTag('products'); revalidatePath('/admin/products')
     await tidyFiles(db, d.id, [d.shot, d.model, ...d.photos].filter(f => f?.startsWith('/files/')).map(f => f!.slice(7)).concat(d.original ?? []))

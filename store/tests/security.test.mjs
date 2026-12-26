@@ -138,6 +138,6 @@ test('every table is locked and no private function is open (also checks tables 
   assert.equal(sql("select string_agg(relname, ', ') from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity"), '')
   assert.equal(sql("select string_agg(c.relname, ', ') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and not exists (select 1 from pg_policy p where p.polrelid = c.oid)"), '')
   assert.equal(sql("select coalesce(string_agg(p.proname, ', ' order by 1), '') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')"), '')
-  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'add_stock, my_role, product_ok, save_details, save_product, staff_role')
+  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'add_stock, move_order, my_role, product_ok, save_details, save_product, staff_role')
   assert.equal(sql("select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosecdef and not coalesce(p.proconfig::text like '%search_path%', false)"), '')
 })

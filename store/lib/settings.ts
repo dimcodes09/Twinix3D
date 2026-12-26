@@ -7,7 +7,6 @@ export const settings = {
   shipping: 59,
   codLimit: 2000,
   prepaidOff: 5, // percent
-  coupons: { FIRST10: 10 } as Record<string, number>, // percent
   bulk: [{ from: 20, off: 10 }, { from: 50, off: 18 }, { from: 100, off: 25 }],
 }
 export type Rules = Pick<typeof settings, 'name' | 'whatsapp' | 'freeShippingFrom' | 'shipping' | 'codLimit' | 'prepaidOff'>

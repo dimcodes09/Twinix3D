@@ -9,11 +9,14 @@
     "start": "next start -p 5190",
     "typecheck": "tsc --noEmit",
     "db": "node scripts/db.mjs",
+    "bank": "node --env-file=.env.local scripts/bank.mjs",
     "db:stop": "supabase stop",
     "owner": "node --env-file=.env.local scripts/owner.mjs",
     "test:security": "node --env-file=.env.local --test tests/security.test.mjs",
     "test:login": "node --env-file=.env.local --test tests/login.test.mjs",
-    "test:products": "node --env-file=.env.local --test tests/products.test.mjs"
+    "test:products": "node --env-file=.env.local --test tests/products.test.mjs",
+    "test:orders": "node --env-file=.env.local --test tests/orders.test.mjs",
+    "test:checkout": "node --env-file=.env.local --test tests/checkout.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

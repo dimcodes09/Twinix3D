@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { strToU8, zipSync } from 'three/addons/libs/fflate.module.js'
 import { STLExporter } from 'three/addons/exporters/STLExporter.js'
 import { unpack } from '../lib/three/pack.js'
-import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, totp, wait } from './browser.mjs'
+import { closeChrome, openChrome, person, run, site, sql, staff, wait } from './browser.mjs'
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } }), dir = mkdtempSync(join(tmpdir(), 'twinix-files-')), at = n => join(dir, n), file = (n, d) => { writeFileSync(at(n), d); return at(n) }
 const stl = g => Buffer.from(new STLExporter().parse(new THREE.Mesh(g), { binary: true }).buffer), what = 'test ' + run
 const row = n => { const r = sql(`select row_to_json(x) from (select p.*, s.cost, s.original, s.original_name, (select json_agg(k order by k.colour) from product_stock k where k.product_id = p.id) stock from products p join product_private s on s.product_id = p.id where name = '${n}' and what like '%${run}') x`); return r ? JSON.parse(r) : null }
@@ -23,13 +23,8 @@ const label = (p, t, v) => p.js(`const l=[...document.querySelectorAll('label')]
 const tick = (p, t) => p.js(`[...document.querySelectorAll('.tick')].find(l=>l.textContent.startsWith(${JSON.stringify(t)})).querySelector('input').click()`)
 const heads = p => p.js('return [...document.querySelectorAll(".tile b")].map(b=>b.textContent)')
 let boss, guest, helper
-async function staff(name, role) {
-  const p = await person(), { data } = await db.auth.admin.createUser({ email: mail(name), email_confirm: true }); assert.ifError((await db.from('staff').insert({ user_id: data.user.id, email: mail(name), role })).error)
-  await p.go('/admin/login'); await p.type('input[type=email]', mail(name)); await p.click('Send me a code'); await p.sees('If this email has access'); await p.type('input.code', await codeFor(mail(name))); await p.sees('Set up your second step'); await p.until('document.querySelector(".secret")')
-  await p.type('input.code', totp(await p.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'))); await p.until('location.pathname!=="/admin/login"'); return p
-}
 before(async () => {
-  await openChrome(); ;[boss, helper, guest] = await Promise.all([staff('boss', 'owner'), staff('helper', 'maker'), person(390)])
+  await openChrome(); ;[boss, helper, guest] = await Promise.all([staff(db, 'boss', 'owner'), staff(db, 'helper', 'maker'), person(390)])
   const knot = new THREE.TorusKnotGeometry(30, 9, 600, 60); knot.rotateX(Math.PI / 2); file('Swirl_vase-v2.stl', stl(knot)) // 72,000 triangles, like a real download
   const box = new THREE.BoxGeometry(40, 20, 60).toNonIndexed(), v = box.attributes.position, xml = `<?xml version="1.0"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02"><resources><basematerials id="5"><base name="r" displaycolor="#D9202FFF"/></basematerials><object id="1" type="model" pid="5" pindex="0"><mesh><vertices>${Array.from({ length: v.count }, (_, i) => `<vertex x="${v.getX(i)}" y="${v.getY(i)}" z="${v.getZ(i)}"/>`).join('')}</vertices><triangles>${Array.from({ length: v.count / 3 }, (_, i) => `<triangle v1="${i * 3}" v2="${i * 3 + 1}" v3="${i * 3 + 2}"/>`).join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>`
   file('Red Box.3mf', zipSync({ '3D/3dmodel.model': strToU8(xml), '_rels/.rels': strToU8('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'), '[Content_Types].xml': strToU8('<Types/>') }))

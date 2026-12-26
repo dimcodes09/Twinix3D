@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { L } from './L'
 
 export function Header({ over, tint }: { over?: boolean; tint?: React.CSSProperties }) {
-  const { bag, wish } = useStore(), n = totals(bag, '', 'cod').count, menu = useRef<HTMLDialogElement>(null)
+  const { bag, wish } = useStore(), n = totals(bag, null, 'cod').count, menu = useRef<HTMLDialogElement>(null)
   return (
     <header className={'top' + (over ? ' over' : '') + (tint ? ' half' : '')} style={tint}>
       <L className="logo" href="/" aria-label={settings.name + ' home'}>{settings.mark}</L>

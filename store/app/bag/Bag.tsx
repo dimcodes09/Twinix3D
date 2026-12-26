@@ -4,6 +4,7 @@ import { L } from '@/components/L'
 import { Shell } from '@/components/Shell'
 import { Shot } from '@/components/Shot'
 import { Summary } from '@/components/Summary'
+import { Unfinished } from '@/components/Unfinished'
 import { colour } from '@/lib/colours'
 import { material } from '@/lib/materials'
 import { product, themeOf, vars } from '@/lib/products'
@@ -12,7 +13,7 @@ import { most, priceOf, setQty, useStore } from '@/lib/store'
 export function Bag() {
   const { bag } = useStore(), short = bag.some(l => l.qty > most(product(l.slug)!, l))
   return (
-    <Shell><div className="page"><h1>Your bag</h1>
+    <Shell><div className="page"><h1>Your bag</h1><Unfinished />
       {!bag.length ? <div className="empty"><h2>Nothing in here yet</h2><p>Pick something and choose its colour.</p><L className="btn press" href="/shop">Go to the shop</L></div> : (
         <div className="split">
           <ul>{bag.map(l => { const p = product(l.slug)!; return (

@@ -1,15 +1,21 @@
 'use client'
 import { useState } from 'react'
+import { checkCoupon } from '@/app/checkout/actions'
 import { inr, settings } from '@/lib/settings'
 import { setCoupon, totals, useStore } from '@/lib/store'
 export function Summary({ pay, children }: { pay: 'online' | 'cod'; children?: React.ReactNode }) {
-  const { bag, coupon } = useStore(), s = totals(bag, coupon, pay), [code, setCode] = useState(''), [msg, setMsg] = useState(''), left = settings.freeShippingFrom - (s.items - s.off)
+  const { bag, coupon } = useStore(), s = totals(bag, coupon, pay), [code, setCode] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), left = settings.freeShippingFrom - (s.items - s.off)
+  async function apply(e: React.FormEvent) {
+    e.preventDefault(); const k = code.trim(); if (busy) return; if (!k) return setMsg('Type a code first.')
+    setBusy(true); const r = await checkCoupon(k).catch(() => ({ error: 'We could not reach the shop. Check your internet and try again.', coupon: undefined })); setBusy(false)
+    if (r.coupon) { setCoupon(r.coupon); setCode(''); setMsg('') } else setMsg(r.error!)
+  }
   return (
     <aside className="sum">
       <h2 className="big">Total</h2>
-      {coupon ? <p><b>{coupon}</b> added. <button type="button" className="link" onClick={() => setCoupon('')}>Remove</button></p> : (
-        <form onSubmit={e => { e.preventDefault(); const k = code.trim().toUpperCase(); if (settings.coupons[k]) { setCoupon(k); setMsg('') } else setMsg(k ? 'That code does not work.' : 'Type a code first.') }}>
-          <div className="coupon"><label className="vh" htmlFor="code">Coupon code</label><input id="code" value={code} onChange={e => setCode(e.target.value)} placeholder="Coupon, try FIRST10" autoCapitalize="characters" autoComplete="off" /><button className="btn press" style={{ margin: 0, padding: '10px 20px' }}>Apply</button></div>
+      {coupon ? <><p><b>{coupon.code}</b> added, {coupon.off}% off. <button type="button" className="link" onClick={() => setCoupon(null)}>Remove</button></p>{s.items < coupon.min && <p className="soft">It works from {inr(coupon.min)}. Add {inr(coupon.min - s.items)} more.</p>}</> : (
+        <form onSubmit={apply}>
+          <div className="coupon"><label className="vh" htmlFor="code">Coupon code</label><input id="code" value={code} maxLength={16} onChange={e => { setCode(e.target.value); setMsg('') }} placeholder="Coupon code" autoCapitalize="characters" autoComplete="off" /><button className="btn press" aria-busy={busy} style={{ margin: 0, padding: '10px 20px' }}>Apply</button></div>
           {msg && <p className="err" role="alert">{msg}</p>}
         </form>
       )}

@@ -2,7 +2,7 @@
 import { colours } from './colours'
 import { starters } from './starters'
 import { settings } from './settings'
-import type { Order } from './store'
+import type { OrderView } from './orders'
 
 export const TODAY = '2026-12-25'
 export const stages = ['Confirmed', 'Printing', 'Packed', 'Shipped', 'Delivered'] as const
@@ -60,8 +60,12 @@ export const requests = [
   { id: 'RQ208', day: '2026-12-19', who: 'Farhan A.', kind: 'Bulk', what: 'Name stands with a logo', file: 'stand_v3.3mf', size: '180 × 40 × 60 mm', grams: 48, qty: 25, colour: 'doodh', mat: 'PLA', note: 'Logo in Neel.', status: 'Accepted' },
 ]
 /* one finished and one running order, so the customer pages have something to show */
-export const demoOrders: Order[] = [
-  { id: 'TX1038', at: '2026-12-23T09:20:00.000Z', lines: [{ slug: 'ashta', colour: 'firozi', size: 1, mat: 'pla', qty: 1 }, { slug: 'heera', colour: 'raat', size: 0, mat: 'pla', qty: 1 }], total: 1376, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 1 },
-  { id: 'TX0991', at: '2026-12-08T12:05:00.000Z', lines: [{ slug: 'chand', colour: 'doodh', size: 0, mat: 'pla', qty: 1 }], total: 1234, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 4 },
+const demo = (no: string, at: string, status: OrderView['status'], shipping: number, lines: [string, string, number][]): OrderView => {
+  const l = lines.map(([slug, colour, size]) => { const p = product(slug)!; return { slug, name: p.name, what: p.what, colour, size, sizeName: p.sizes[size].name, mat: 'pla' as const, price: p.price + p.sizes[size].add, qty: 1 } }), items = l.reduce((s, x) => s + x.price, 0), prepaidOff = Math.round(items * settings.prepaidOff / 100)
+  return { no, at, status, pay: 'online', items, coupon: null, couponOff: 0, prepaidOff, shipping, total: items - prepaidOff + shipping, days: 3, name: 'Sample customer', place: 'Pune 411001', paid: true, holdUntil: null, lines: l, sample: true }
+}
+export const demoOrders: OrderView[] = [
+  demo('TX1038', '2026-12-23T09:20:00.000Z', 'printing', 0, [['ashta', 'firozi', 1], ['heera', 'raat', 0]]),
+  demo('TX0991', '2026-12-08T12:05:00.000Z', 'delivered', 0, [['chand', 'doodh', 0]]),
 ]
 export const day = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })

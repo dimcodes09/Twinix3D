@@ -39,7 +39,7 @@ export const writer = async (door: Door) => (await open(door, true)).db
 
 /* renews a session, then goes back to the page that asked */
 export async function refresh(door: Door, req: Request) {
-  const { home, name, path } = jar[door], asked = new URL(req.url).searchParams.get('to') ?? '', to = asked === home || (asked.startsWith(home + '/') && /^[\w/-]+$/.test(asked)) ? asked : home
+  const { home, name, path } = jar[door], asked = new URL(req.url).searchParams.get('to') ?? '', to = asked === home || (door === 'shop' && asked === '/checkout') || (asked.startsWith(home + '/') && /^[\w/-]+$/.test(asked)) ? asked : home
   const { data: { user }, error } = await (await writer(door)).auth.getUser()
   if (!user) {
     if (error && (!error.status || error.status >= 500)) return new Response('We cannot reach the login service. Please try again in a minute.', { status: 503 })
@@ -50,5 +50,5 @@ export async function refresh(door: Door, req: Request) {
 
 /* sends codes without touching anyone's session */
 export const post = () => createClient(env('SUPABASE_URL'), env('SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } })
-/* full access: only for attempt limits, the log, and staff accounts */
+/* full access: only for attempt limits, the log, staff accounts, and orders (guests have no session of their own) */
 export const office = () => createClient(env('SUPABASE_URL'), env('SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } })
