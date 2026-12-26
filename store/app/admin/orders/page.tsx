@@ -5,7 +5,7 @@ import { payOn } from '@/lib/server/razorpay'
 import { sweep } from '@/lib/server/orders'
 import { need } from '@/lib/server/staff'
 import { Orders, type Real } from './Orders'
-const WHAT = 'id, no, status, pay, email, phone, name, line, city, state, pin, gstin, items, coupon, coupon_off, prepaid_off, shipping, total, days, paid_at, created_at, courier, tracking, order_steps(id, status, at), invoices(no), emails(id, kind, status, sent_at, problem), order_items(n, slug, name, what, colour, size, size_name, mat, price, qty, held)'
+const WHAT = 'id, no, status, pay, email, phone, name, line, city, state, pin, gstin, items, coupon, coupon_off, prepaid_off, shipping, total, days, paid_at, created_at, courier, tracking, asked, order_steps(id, status, at), invoices(no), emails(id, kind, status, sent_at, problem), order_items(n, slug, name, what, colour, size, size_name, mat, price, qty, held)'
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const q = String((await searchParams).q ?? '').replace(/[^\p{L}\p{M}\d@.+ -]/gu, '').trim().slice(0, 60), find = q && ['no', 'name', 'city', 'phone', 'email'].map(c => `${c}.ilike."%${q}%"`).join(',')
   const s = await need('orders'), of = (q: string) => s.db.from('orders').select(q)

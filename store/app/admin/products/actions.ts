@@ -53,6 +53,7 @@ export async function deleteProduct(id: string) {
   try {
     const { db } = await needToAct('products'), { error, count } = await db.from('products').delete({ count: 'exact' }).eq('id', id)
     if (error?.message === 'in_an_order') return 'Somebody ordered this, and the order is not packed yet. Pack it first, or hide the product: then nobody new can buy it.'
+    if (error?.message === 'in_a_quote') return 'A customer has an open bulk price for this. Wait until it is paid or over, or hide the product: then nobody new can buy it.'
     if (error || count !== 1) throw error ?? Error('nothing deleted')
     updateTag('products'); revalidatePath('/admin/products'); await tidyFiles(db, id, [])
   } catch (e) { console.error('deleteProduct', e); return DOWN }

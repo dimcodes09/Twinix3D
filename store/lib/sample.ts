@@ -53,12 +53,6 @@ export const best = (month: string) => starters.map(p => ({ p, n: sales.filter(s
 export const spools = colours.map((c, i) => ({ ...c, left: [820, 1640, 2300, 410, 960, 140, 1210, 700, 1900, 530, 1100, 90, 1480, 640, 780, 1000, 260, 890, 1300, 570, 2650, 750, 980, 3100, 450, 620, 1700, 380][i] }))
 export const LOW = 300 // grams
 
-export const requests = [
-  { id: 'RQ214', day: '2026-12-25', who: 'Meera S.', kind: 'Custom', what: 'Wall bracket for a router', file: 'router_bracket.stl', size: '142 × 60 × 38 mm', grams: 65, qty: 1, colour: 'koyla', mat: 'PETG', note: 'Holes must be exactly 5 mm.', status: 'New' },
-  { id: 'RQ213', day: '2026-12-24', who: 'Kabir J.', kind: 'Bulk', what: 'Ashta for a school fair', file: '', size: '70 mm tall', grams: 78, qty: 60, colour: 'aasmaan', mat: 'PLA', note: 'Mixed blues are fine. Needed by 14 January.', status: 'New' },
-  { id: 'RQ211', day: '2026-12-22', who: 'Tara N.', kind: 'Custom', what: 'My dog as a figurine', file: 'photo_simba.jpg', size: 'About 100 mm', grams: 90, qty: 1, colour: 'chai', mat: 'PLA', note: 'From a photo. Please show me the 3D shape first.', status: 'Quoted' },
-  { id: 'RQ208', day: '2026-12-19', who: 'Farhan A.', kind: 'Bulk', what: 'Name stands with a logo', file: 'stand_v3.3mf', size: '180 × 40 × 60 mm', grams: 48, qty: 25, colour: 'doodh', mat: 'PLA', note: 'Logo in Neel.', status: 'Accepted' },
-]
 /* one finished and one running order, so the customer pages have something to show */
 const demo = (no: string, at: string, status: OrderView['status'], shipping: number, lines: [string, string, number][]): OrderView => {
   const l = lines.map(([slug, colour, size]) => { const p = product(slug)!; return { slug, name: p.name, what: p.what, colour, size, sizeName: p.sizes[size].name, mat: 'pla' as const, price: p.price + p.sizes[size].add, qty: 1 } }), items = l.reduce((s, x) => s + x.price, 0), prepaidOff = Math.round(items * settings.prepaidOff / 100)

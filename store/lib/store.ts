@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { saveWish } from '@/app/account/wish'
 import type { MatId } from './materials'
 import { okKey, okNo, type Coupon } from './orders'
+import { okRq } from './requests'
 import { product, readyQty, type Pick, type Product } from './products'
 import { settings } from './settings'
 
@@ -11,8 +12,8 @@ export type Line = { slug: string; colour: string; size: number; mat: MatId; qty
 /* a checkout that has begun: its secret, and what it was for. no is there once the shop gave it a number */
 export type Try = { key: string; no?: string; lines?: Line[] }
 export type Mine = { no: string; key: string; at: string }
-type State = { bag: Line[]; wish: string[]; orders: Mine[]; coupon: Coupon | null; now: Try | null; member: boolean } // member: the wishlist is also kept in their account
-const EMPTY: State = { bag: [], wish: [], orders: [], coupon: null, now: null, member: false }, KEY = 'twinix-1'
+type State = { bag: Line[]; wish: string[]; orders: Mine[]; asks: Mine[]; coupon: Coupon | null; now: Try | null; member: boolean } // member: the wishlist is also kept in their account
+const EMPTY: State = { bag: [], wish: [], orders: [], asks: [], coupon: null, now: null, member: false }, KEY = 'twinix-1'
 
 let state = EMPTY, ready = false
 const subs = new Set<() => void>()
@@ -21,7 +22,7 @@ function read(): State {
     const s = { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) || '{}') } as State
     const fix = (l: Line) => ({ ...l, mat: l.mat ?? 'pla' }) // bags from before there were materials
     const known = (l: Line, p = product(l.slug)) => !!p?.sizes[l.size] && p.mats.some(m => m.id === l.mat) && l.qty > 0
-    return { ...s, bag: s.bag.map(fix).filter(l => known(l)), wish: s.wish.filter(w => product(w)), now: okKey(s.now?.key) ? s.now : null, orders: s.orders.filter(o => okNo(o.no) && okKey(o.key)), coupon: typeof s.coupon === 'object' ? s.coupon : null } // samples from the preview go
+    return { ...s, bag: s.bag.map(fix).filter(l => known(l)), wish: s.wish.filter(w => product(w)), now: okKey(s.now?.key) ? s.now : null, orders: s.orders.filter(o => okNo(o.no) && okKey(o.key)), asks: s.asks.filter(o => okRq(o.no) && okKey(o.key)), coupon: typeof s.coupon === 'object' ? s.coupon : null } // samples from the preview go
   } catch { return EMPTY }
 }
 const emit = () => subs.forEach(f => f())
@@ -49,7 +50,7 @@ export function toggleWish(slug: string) {
 }
 export const setWish = (wish: string[], member: boolean) => save({ ...state, wish: wish.filter(w => product(w)), member })
 export const setCoupon = (coupon: Coupon | null) => save({ ...state, coupon })
-const secret = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+export const secret = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
 /* the same secret is used until the order goes through, so pressing twice can never order twice */
 export function begin(fresh = false): Try { if (!state.now || fresh) save({ ...state, now: { key: secret() } }); return state.now! }
 export const numbered = (t: Try) => save({ ...state, now: t })
@@ -59,6 +60,11 @@ export function finish(t: Try) {
   const lines = t.lines ?? state.bag, over = state.now?.key === t.key || !lines.length
   save({ ...state, bag: state.bag.filter(l => !lines.some(x => same(x, l) && x.qty === l.qty)), coupon: null, now: over ? null : state.now, orders: [{ no: t.no!, key: t.key, at: new Date().toISOString() }, ...state.orders.filter(o => o.no !== t.no)].slice(0, 30) })
 }
+
+/* the links to requests sent from here, and to orders that came from one. The bag has nothing to do with those */
+const first = (l: Mine[], no: string, key: string) => [{ no, key, at: new Date().toISOString() }, ...l.filter(o => o.no !== no)].slice(0, 30)
+export const keepAsk = (no: string, key: string) => save({ ...state, asks: first(state.asks, no, key) })
+export const keepOrder = (no: string, key: string) => save({ ...state, orders: first(state.orders, no, key) })
 
 export const priceOf = (p: Product, w: { size: number; mat: string }) => p.price + p.sizes[w.size].add + (p.mats.find(m => m.id === w.mat)?.add ?? 0)
 /* pieces we only sell from the shelf cannot go past what is there */

@@ -18,7 +18,8 @@
     "test:orders": "node --env-file=.env.local --test tests/orders.test.mjs",
     "test:invoices": "node --env-file=.env.local --test tests/invoices.test.mjs",
     "test:delivery": "node --env-file=.env.local --test tests/delivery.test.mjs",
-    "test:checkout": "node --env-file=.env.local --test tests/checkout.test.mjs"
+    "test:checkout": "node --env-file=.env.local --test tests/checkout.test.mjs",
+    "test:requests": "node --env-file=.env.local --test tests/requests.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

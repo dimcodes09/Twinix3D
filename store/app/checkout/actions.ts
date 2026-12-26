@@ -7,7 +7,7 @@ import { okKey, okNo, type Coupon, type OrderView } from '@/lib/orders'
 import { DOWN, tidy } from '@/lib/server/codes'
 import { allow, visitor } from '@/lib/server/limit'
 import { mailSoon } from '@/lib/server/mail'
-import { hash, orderBy, reviewsFor, settle, theirs, view, type Row } from '@/lib/server/orders'
+import { byLink, hash, orderBy, reviewsFor, settle, theirs, view, type Row } from '@/lib/server/orders'
 import { keyId, newOrder, payOn, paySigned, script } from '@/lib/server/razorpay'
 import { shopRules } from '@/lib/server/rules'
 import { office, writer } from '@/lib/server/supabase'
@@ -87,7 +87,7 @@ export async function placeOrder(a: Ask): Promise<Placed> {
 export async function confirmPayment(no: string, key: string, payment: string, sig: string): Promise<boolean> {
   try {
     if (!okNo(no) || !okKey(key)) return false
-    const o = await orderBy(no, hash(key)); if (!o?.rz_order) return false
+    const o = await byLink(no, key); if (!o?.rz_order) return false
     if (!paySigned(o.rz_order, String(payment), String(sig))) { console.error('confirmPayment: wrong signature for', no); return false }
     return !!o.paid_at || await settle(o.rz_order) > 0
   } catch (e) { console.error('confirmPayment', e); return false } // the webhook still comes

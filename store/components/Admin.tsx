@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import { requests, sales } from '@/lib/sample'
+import { sales } from '@/lib/sample'
 import { settings } from '@/lib/settings'
 import { may, roles, type Area } from '@/lib/roles'
 import { staffSignOut } from '@/app/admin/login/actions'
@@ -11,9 +11,9 @@ import { colour } from '@/lib/colours'
 import { anyProduct, themeOf, vars, type Product } from '@/lib/products'
 
 const links: [Area, string][] = [['', 'Today'], ['orders', 'Orders'], ['prints', 'Print queue'], ['requests', 'Requests'], ['products', 'Products'], ['stock', 'Stock'], ['accounts', 'Accounts'], ['offers', 'Offers'], ['customers', 'Customers'], ['reviews', 'Reviews'], ['settings', 'Settings']]
-const sample = { prints: sales.filter(s => ['Confirmed', 'Printing'].includes(s.status)).length, requests: requests.filter(r => r.status === 'New').length }
+const sample = { prints: sales.filter(s => ['Confirmed', 'Printing'].includes(s.status)).length }
 export function Admin({ at, title, action, note, children }: { at: string; title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
-  const nav = useRef<HTMLElement>(null), { role, email, todo } = useStaff(), count: Partial<Record<Area, number>> = { ...sample, orders: (todo.confirm ?? 0) + (todo.make ?? 0) + (todo.send ?? 0), reviews: todo.reviews ?? 0 }
+  const nav = useRef<HTMLElement>(null), { role, email, todo } = useStaff(), count: Partial<Record<Area, number>> = { ...sample, orders: (todo.confirm ?? 0) + (todo.make ?? 0) + (todo.send ?? 0), reviews: todo.reviews ?? 0, requests: todo.requests ?? 0 }
   useEffect(() => { const n = nav.current!, a = n.querySelector<HTMLElement>('[aria-current]'); if (a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2 }, [])
   return (
     <div className="adm">
@@ -22,7 +22,7 @@ export function Admin({ at, title, action, note, children }: { at: string; title
     </div>
   )
 }
-export const Status = ({ s }: { s: string }) => <span className={'tag ' + ({ Confirmed: 'warn', New: 'warn', Waiting: 'warn', Low: 'bad', Hidden: 'warn', 'On sale': 'ok', 'Sold out': 'bad', Printing: 'go', Packed: 'go', Shipped: 'go', Quoted: 'go', Delivered: 'ok', Accepted: 'ok', Done: 'ok', Returned: 'bad', Failed: 'bad', 'To confirm': 'warn', 'Not paid': 'bad', 'Not paid yet': 'warn', 'Look at this': 'bad', 'Email failed': 'bad', Cancelled: '', 'To check': 'warn', 'In the shop': 'ok' } as Record<string, string>)[s]}>{s}</span>
+export const Status = ({ s }: { s: string }) => <span className={'tag ' + ({ Confirmed: 'warn', New: 'warn', Waiting: 'warn', Low: 'bad', Hidden: 'warn', 'On sale': 'ok', 'Sold out': 'bad', Printing: 'go', Packed: 'go', Shipped: 'go', Quoted: 'go', Delivered: 'ok', Accepted: 'ok', Done: 'ok', Returned: 'bad', Failed: 'bad', 'To confirm': 'warn', 'Not paid': 'bad', 'Not paid yet': 'warn', 'Look at this': 'bad', 'Email failed': 'bad', Cancelled: '', 'To check': 'warn', 'In the shop': 'ok', 'To answer': 'warn', 'Waiting for customer': 'go', 'Price ran out': 'bad', Ordered: 'ok', 'We said no': '', 'They said no': '' } as Record<string, string>)[s]}>{s}</span>
 export function Item({ slug, colour: c, size = 0, qty = 1, sub, p: given }: { slug: string; p?: Product; colour: string; size?: number; qty?: number; sub?: string }) {
   const p = given ?? anyProduct(slug)!
   return <span className="cellp" style={vars(themeOf(p, c))}><Shot p={p} colour={c} /><span style={{ color: 'var(--text)' }}><b>{qty > 1 ? `${qty} × ` : ''}{p.name}</b><small>{sub ?? `${colour(c).name}, ${p.sizes[size].name.toLowerCase()}`}</small></span></span>

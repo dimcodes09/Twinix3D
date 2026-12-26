@@ -9,6 +9,7 @@ import { Tile } from '@/components/Tile'
 import { states } from '@/lib/contact'
 import { called, lookOf, type OrderView } from '@/lib/orders'
 import { product, themeOf, vars, wallThemes } from '@/lib/products'
+import { lastDay, pieces, rqCalled, type RqView } from '@/lib/requests'
 import { day } from '@/lib/sample'
 import { inr } from '@/lib/settings'
 import { saved as device, setWish, useStore } from '@/lib/store'
@@ -39,7 +40,7 @@ function DetailsForm({ me, details, onOut }: { me: string; details: Details; onO
     </form>
   )
 }
-export function Account({ me, details, orders = [], saved: kept = [] }: { me: string; details?: Details; orders?: OrderView[]; saved?: string[] }) {
+export function Account({ me, details, orders = [], requests = [], saved: kept = [] }: { me: string; details?: Details; orders?: OrderView[]; requests?: RqView[]; saved?: string[] }) {
   const router = useRouter(), { wish } = useStore(), [tab, setTab] = useState<(typeof tabs)[number]>('orders')
   useEffect(() => { const f = () => { const h = location.hash.slice(1) as (typeof tabs)[number]; if (tabs.includes(h)) setTab(h) }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   // the account's list wins, except on the first visit after signing in: then both are joined
@@ -56,7 +57,11 @@ export function Account({ me, details, orders = [], saved: kept = [] }: { me: st
             <div><h3>{o.lines[0].name}{extra > 0 && ` and ${extra} more`}</h3><p className="soft">{o.no}, {day(o.at)}, {inr(o.total)}</p><p style={{ marginTop: 8 }}><span className="status">{called[o.status]}</span></p></div>
             <div style={{ display: 'grid', gap: 8, ['--ink' as string]: '#1c1420', ['--on' as string]: '#fff' }}><L className="btn press" href={'/order#' + o.no}>Track</L>{o.invoice && <L className="btn line press" href={'/invoice#' + o.no}>Invoice</L>}{o.status === 'delivered' && o.lines.some(l => !l.gone && !o.reviews?.some(r => r.slug === l.slug)) && <L className="link" style={{ textAlign: 'center' }} href={'/order#' + o.no}>Write a review</L>}</div></li>) })}</ul>}
         {tab === 'wishlist' && (saved.length ? <div className="tiles">{saved.map((p, i) => <Tile key={p.slug} p={p} theme={themes[i]} />)}</div> : <div className="empty"><h2>Nothing saved</h2><p>Tap the heart on anything you like.</p><L className="btn press" href="/shop">Go to the shop</L></div>)}
-        {tab === 'requests' && <div className="card"><p><span className="status">Price ready</span></p><h3>Dog figurine from a photo</h3><p>RQ211, sample. One piece in Chai, about 10 cm. Ready in 8 days.</p><p className="price">{inr(1850)}</p><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><button type="button" className="btn press" disabled>Accept and pay</button><L className="btn line press" href="/help#contact">Ask a question</L></div><p className="soft">Paying is off in this preview.</p></div>}
+        {tab === 'requests' && !requests.length && <div className="empty"><h2>No requests yet</h2><p>Send us a 3D file or a photo and we answer with a price. Asked as a guest? <L className="link" href="/request">Get the link again</L>.</p><L className="btn press" href="/custom">Make your own</L></div>}
+        {tab === 'requests' && requests.length > 0 && <ul className="stack">{requests.map(r => { const c = r.quote?.colour ?? r.colour, p = lookOf({ slug: r.slug, name: r.title, what: 'Your request', colour: c }), q = r.status === 'quoted' && !r.over && r.quote; return (
+          <li key={r.no} className="card order" style={vars(themeOf(p, c))}><Shot p={p} colour={c} />
+            <div><h3>{r.title}</h3><p className="soft">{r.no}, {day(r.at)}, {pieces(r.qty)}</p><p style={{ marginTop: 8 }}><span className="status">{r.turn === 'customer' && r.status !== 'quoted' ? 'We wrote back' : rqCalled(r)}</span>{q && <b className="num" style={{ marginLeft: 10 }}>{inr(q.total)}, until {lastDay(q.ends)}</b>}</p></div>
+            <div style={{ display: 'grid', gap: 8, ['--ink' as string]: '#1c1420', ['--on' as string]: '#fff' }}><L className={'btn press' + (q ? '' : ' line')} href={'/request#' + r.no}>{q ? 'See the price' : 'Open'}</L></div></li>) })}</ul>}
         {tab === 'details' && details && <DetailsForm me={me} details={details} onOut={async () => { await signOut(); setWish([], false); router.refresh() }} />}
       </>}
     </div></Shell>

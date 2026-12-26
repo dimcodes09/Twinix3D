@@ -4,7 +4,8 @@ import { anyProduct, type Product } from './products'
 
 export type Status = 'unpaid' | 'expired' | 'new' | 'confirmed' | 'printing' | 'packed' | 'shipped' | 'delivered' | 'returned' | 'cancelled'
 export type OrderLine = { slug: string; name: string; what: string; colour: string; size: number; sizeName: string; mat: MatId; price: number; qty: number; gone?: boolean } // gone: the shop has deleted this product since
-export type OrderView = { no: string; at: string; status: Status; pay: 'online' | 'cod'; items: number; coupon: string | null; couponOff: number; prepaidOff: number; shipping: number; total: number; days: number; name: string; place: string; paid: boolean; holdUntil: string | null; lines: OrderLine[]; sample?: boolean; steps?: { status: Status; at: string }[]; courier?: string | null; tracking?: string | null; invoice?: string | null; reviews?: Said[] }
+/* asked: the request it came from. Its price was agreed in a quote */
+export type OrderView = { no: string; at: string; status: Status; pay: 'online' | 'cod'; items: number; coupon: string | null; couponOff: number; prepaidOff: number; shipping: number; total: number; days: number; name: string; place: string; paid: boolean; holdUntil: string | null; lines: OrderLine[]; sample?: boolean; steps?: { status: Status; at: string }[]; courier?: string | null; tracking?: string | null; invoice?: string | null; asked?: string | null; reviews?: Said[] }
 /* what this customer wrote about a piece in the order */
 export type Said = { slug: string; stars: number; say: string; status: 'waiting' | 'shown' | 'hidden' }
 export const stepOf = (s: Status) => Math.max(0, ['confirmed', 'printing', 'packed', 'shipped', 'delivered'].indexOf(s))

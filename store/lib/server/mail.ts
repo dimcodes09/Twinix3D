@@ -1,10 +1,11 @@
 import 'server-only'
-/* The only file that sends order emails. The database writes down what has to be sent (see private.order_moved); this takes it from there. */
-import { letter, type Kind } from '@/lib/mail'
+/* The only file that sends the shop's emails. The database writes down what has to be sent (see private.order_moved and private.write); this takes it from there. */
+import { letter, rqLetter, type Kind, type RqKind } from '@/lib/mail'
 import { refOf } from '@/lib/orders'
 import { stockShelf } from '@/lib/products'
 import { isPreview } from '@/lib/settings'
 import { mailKey, orderBy, view } from './orders'
+import { RQ, rqKey, rqView, type RqRow } from './requests'
 import { shopRules } from './rules'
 import { shelf } from './shelf'
 import { office } from './supabase'
@@ -17,7 +18,7 @@ const toInbox = local && !other
 export const mailOn = toInbox || !!(key && from && site && process.env.LINK_SECRET) // without the last one, no guest could open the links
 function check() { if (other && !(here.test(other) && local)) throw Error('RESEND_URL is only for tests on one computer. Remove it.') }
 
-type Job = { id: number; order_id: string; kind: Kind; to_email: string; tries: number; again: number }
+type Job = { id: number; order_id: string | null; request_id: string | null; kind: Kind | RqKind; to_email: string; tries: number; again: number }
 /* '' = sent. final: trying again would not help */
 type Result = { problem: string; final: boolean }
 async function post(to: string, m: { subject: string; html: string; text: string }, reply: string, once: string, first: boolean): Promise<Result> {
@@ -32,14 +33,22 @@ async function post(to: string, m: { subject: string; html: string; text: string
   if (r.status === 409 && e.name === 'invalid_idempotent_request') return first ? { problem: 'The email service mixed this up with another email. Send it again.', final: true } : { problem: '', final: true } // on a later try: it did go out before, only the answer got lost
   return { problem: `${r.status} ${e.name ?? ''}: ${e.message ?? ''}`.replaceAll(to, 'this address'), final: r.status === 400 || r.status === 422 } // a wrong key or an unproven domain can be put right, so those are tried again
 }
+const forStaff = ['alert', 'look', 'ask', 'question']
+async function write(j: Job) {
+  const all = office(), rules = await shopRules(), shop = { ...rules, test: isPreview }
+  if (j.request_id) {
+    const { data, error } = await all.from('quote_requests').select(RQ).eq('id', j.request_id).returns<RqRow[]>().single(); if (error) throw error
+    return rqLetter(j.kind as RqKind, rqView(data as RqRow), shop, { request: `${site}/request#${refOf(data.no, rqKey(data.no))}`, admin: `${site}/admin/requests#${data.no}` })
+  }
+  const { data: o, error } = await all.from('orders').select('no').eq('id', j.order_id).single(); if (error) throw error
+  const flags = j.kind === 'look' ? await all.from('order_flags').select('say').eq('order_id', j.order_id).is('done_at', null).order('id') : { data: [], error: null }; if (flags.error) throw flags.error
+  const ref = refOf(o.no, mailKey(o.no)); return letter(j.kind as Kind, view((await orderBy(o.no))!), shop, { order: `${site}/order#${ref}`, invoice: `${site}/invoice#${ref}`, admin: `${site}/admin/orders?q=${o.no}` }, flags.data!.map(f => f.say))
+}
 async function one(j: Job) {
   let r: Result
   try {
-    const all = office(), { data: o, error } = await all.from('orders').select('no').eq('id', j.order_id).single(); if (error) throw error
-    const row = (await orderBy(o.no))!, v = view(row), rules = await shopRules(), flags = j.kind === 'look' ? await all.from('order_flags').select('say').eq('order_id', j.order_id).is('done_at', null).order('id') : { data: [], error: null }; if (flags.error) throw flags.error
-    const ref = refOf(o.no, mailKey(o.no)), m = letter(j.kind, v, { ...rules, test: isPreview }, { order: `${site}/order#${ref}`, invoice: `${site}/invoice#${ref}`, admin: `${site}/admin/orders?q=${o.no}` }, flags.data!.map(f => f.say))
-    r = await post(j.to_email, m, j.kind === 'alert' || j.kind === 'look' ? '' : rules.email, `${j.kind}-${j.order_id}-${j.id}-${j.again}`, j.tries === 1)
-  } catch (e) { r = { problem: String(e).replaceAll(j.to_email, 'this address'), final: false } }
+    r = await post(j.to_email, await write(j), forStaff.includes(j.kind) ? '' : (await shopRules()).email, `${j.kind}-${j.order_id ?? j.request_id}-${j.id}-${j.again}`, j.tries === 1)
+  } catch (e) { r = { problem: (e instanceof Error ? String(e) : (e as { message?: string })?.message ?? String(e)).replaceAll(j.to_email, 'this address'), final: false } }
   if (r.problem) console.error('mail', j.id, j.kind, r.problem)
   const { error } = await office().rpc('email_done', { p_id: j.id, p_again: j.again, p_problem: r.problem, p_final: r.final }); if (error) throw error
   return !r.problem

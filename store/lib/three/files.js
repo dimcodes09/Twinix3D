@@ -7,9 +7,7 @@ import { THREE } from './kit.js'
 import { settle } from './viewer.js'
 import { colourFromPixels } from '../theme-rules.js'
 
-export const LIMIT = 50e6 // the most the file storage takes
-export const isModel = f => /\.(stl|3mf|obj)$/i.test(f.name)
-export const isPhoto = f => /^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name)
+export { LIMIT, isModel, isPhoto } from '../send-files'
 
 /* size, volume and a filament estimate: 1.2 mm walls and 15% infill, PLA at 1.24 g per cm3 */
 export function measure(g) {
