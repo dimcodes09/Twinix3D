@@ -48,6 +48,9 @@ export function createHome({ canvas, stage, tiles, onShown }) {
     return v
   })
 
+  /* shapes made by a formula are worked out now, while the big product is still loading, so scrolling never waits for them */
+  ;(async () => { for (const { item } of tiles) if (item.form) { await new Promise(ok => setTimeout(ok)); if (dead) return; await shapeOf(item, true).catch(() => {}) } })()
+
   const size = () => r.setSize(innerWidth, canvas.clientHeight, false); addEventListener('resize', size); size()
   function frame(v, el, W, H) {
     const b = el.getBoundingClientRect(); if (b.bottom < 0 || b.top > H || b.width < 1) return false

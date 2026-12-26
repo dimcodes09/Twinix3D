@@ -21,7 +21,8 @@
     "test:checkout": "node --env-file=.env.local --test tests/checkout.test.mjs",
     "test:requests": "node --env-file=.env.local --test tests/requests.test.mjs",
     "test:returns": "node --env-file=.env.local --test tests/returns.test.mjs",
-    "test:parcels": "node --env-file=.env.local --test tests/parcels.test.mjs"
+    "test:parcels": "node --env-file=.env.local --test tests/parcels.test.mjs",
+    "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

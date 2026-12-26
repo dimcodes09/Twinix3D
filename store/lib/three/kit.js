@@ -20,8 +20,19 @@ export function studio(renderer, panels, ambient = '#222222') {
   const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .03).texture; g.dispose(); return t
 }
 export function loop(renderer, fn) {
-  let last = performance.now(), on = true
-  const tick = n => { const dt = Math.min((n - last) / 1000, .05); last = n; fn(dt, n / 1000) }
+  let last = performance.now(), on = true, seen = 0, slow = 0, sum = 0, step = 0, first = 0
+  const full = renderer.getPixelRatio()
+  /* a phone that cannot keep up draws fewer dots instead of dropping frames */
+  const pace = gap => {
+    if (step > 2 || gap > 250) return // 250: the tab was away
+    sum += gap; if (gap > 26) slow++
+    if (++seen < 60) return
+    const bad = slow > 30, mean = sum / seen; seen = slow = sum = 0; if (!bad) return
+    if (step === 0) first = mean
+    if (step < 2) renderer.setPixelRatio(full * [.7, .5][step++])
+    else { step = 3; if (mean > first * .8) renderer.setPixelRatio(full) } // it did not help (a phone saving battery runs at 30 a second): sharp again
+  }
+  const tick = n => { const gap = n - last, dt = Math.min(gap / 1000, .05); last = n; pace(gap); fn(dt, n / 1000) }
   const sync = () => { const want = !document.hidden && on; last = performance.now(); renderer.setAnimationLoop(want ? tick : null) }
   document.addEventListener('visibilitychange', sync); sync()
   return { set active(v) { if (on !== v) { on = v; sync() } }, step: (n = 1) => { for (let i = 0; i < n; i++) fn(1 / 60, performance.now() / 1000) } }
@@ -88,10 +99,13 @@ export const forms = {
   wave: () => shell((t, a) => (.62 + .16 * t) * (1 + .045 * S(9 * a + 0) * S(t * PI * 5 + (Math.round(9 * a / PI) % 2) * PI * 0)) + .02 * S(t * PI * 10), { h: 1.15, rows: 110, wall: .07 }),
   facet: () => shell((t, a) => { const k = 7, tw = a + t * .9, s = PI * 2 / k, m = ((tw % s) + s) % s - s / 2; return (.36 + .34 * S(t * PI * .8 + .35)) * C(s / 2) / C(m) }, { h: 1.6, rows: 90, seg: 280 }),
   bloom: () => shell((t, a) => .3 + .75 * Math.pow(t, 1.7) * (1 + .16 * C(8 * a + t * 1.2)) + .12 * (1 - t), { h: 1.0, rows: 90, wall: .045 }),
-  moon: () => { const g = new THREE.SphereGeometry(1, 260, 180), p = g.attributes.position, v = new THREE.Vector3(); const cr = []; let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647
-    for (let i = 0; i < 150; i++) { const z = R() * 2 - 1, a = R() * PI * 2, q = Math.sqrt(1 - z * z); cr.push([new THREE.Vector3(q * C(a), z, q * S(a)), .03 + .2 * Math.pow(R(), 4) + .025 * R()]) }
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let h = .012 * (S(v.x * 5 + S(v.y * 4) * 2) * C(v.z * 4 + v.y * 3)); for (const [c, r] of cr) { const d = Math.acos(clamp(v.dot(c), -1, 1)) / r; if (d < 1.5) h += r * .13 * (d < 1 ? d * d * 1.35 - 1 : .35 * (1 - (d - 1) / .5) ** 2) } v.multiplyScalar(1 + h); p.setXYZ(i, v.x, v.y + 1, v.z) }
-    g.computeVertexNormals(); const N = g.attributes.normal, w = 261; for (let j = 0; j <= 180; j++) { const a = j * w, b = a + 260; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z) } g.computeBoundingBox(); return g }
+  moon: (X = 260, Y = 180) => { const g = new THREE.SphereGeometry(1, X, Y), p = g.attributes.position.array, v = new THREE.Vector3(), cr = new Float64Array(150 * 5); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 750; i += 5) { const z = R() * 2 - 1, a = R() * PI * 2, q = Math.sqrt(1 - z * z), r = .03 + .2 * Math.pow(R(), 4) + .025 * R(); cr[i] = q * C(a); cr[i + 1] = z; cr[i + 2] = q * S(a); cr[i + 3] = r; cr[i + 4] = C(r * 1.5) }
+    // most craters are far from any one point: skip those before the slow maths
+    for (let i = 0; i < p.length; i += 3) { v.fromArray(p, i).normalize(); const { x, y, z } = v; let h = .012 * (S(x * 5 + S(y * 4) * 2) * C(z * 4 + y * 3))
+      for (let k = 0; k < 750; k += 5) { const near = x * cr[k] + y * cr[k + 1] + z * cr[k + 2]; if (near <= cr[k + 4]) continue; const r = cr[k + 3], d = Math.acos(near > 1 ? 1 : near) / r; if (d < 1.5) h += r * .13 * (d < 1 ? d * d * 1.35 - 1 : .35 * (1 - (d - 1) / .5) ** 2) }
+      v.multiplyScalar(1 + h); p[i] = v.x; p[i + 1] = v.y + 1; p[i + 2] = v.z }
+    g.computeVertexNormals(); const N = g.attributes.normal, w = X + 1; for (let j = 0; j <= Y; j++) { const a = j * w, b = a + X; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z) } g.computeBoundingBox(); return g }
 }
 export function leafPlant(color = '#2f7d4a', n = 11, seed = 3) {
   const grp = new THREE.Group(); let s = seed * 9301; const R = () => (s = (s * 16807) % 2147483647) / 2147483647

@@ -8,7 +8,7 @@ export function Address({ me, home }: { me: To; home: string }) {
     <fieldset className="form"><legend className="big">Deliver to</legend>
       <div className="row"><label>Full name<input name="name" autoComplete="name" maxLength={80} defaultValue={me.name} /></label><label>Pincode<input name="pin" inputMode="numeric" maxLength={6} autoComplete="postal-code" defaultValue={me.pin} /></label></div>
       <label>House number and street<input name="address" autoComplete="street-address" maxLength={200} defaultValue={me.line} /></label>
-      <div className="row"><label>City<input name="city" autoComplete="address-level2" maxLength={60} defaultValue={me.city} /></label><label>State<select name="state" autoComplete="address-level1" defaultValue={me.state && places.includes(me.state) ? me.state : ''}><option value="" disabled>Choose</option>{places.map(x => <option key={x}>{x}</option>)}</select></label></div>
+      <div className="row"><label>City<input name="city" autoComplete="address-level2" maxLength={60} defaultValue={me.city} /></label><label>State<select name="state" autoComplete="address-level1" defaultValue={me.state && places.includes(me.state) ? me.state : home}><option value="" disabled>Choose</option>{places.map(x => <option key={x}>{x}</option>)}</select></label></div>
       {home && <p className="soft">For now we deliver inside {home} only.</p>}
       {settings.gstin && <label>GSTIN<input name="gstin" maxLength={15} autoCapitalize="characters" placeholder="Only for a business invoice" /></label>}
     </fieldset>

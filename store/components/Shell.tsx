@@ -38,10 +38,26 @@ export function Footer() {
     </footer>
   )
 }
-/* late: stays out of the way until the first screen is scrolled past */
+/* late: stays out of the way until the first screen is scrolled past. On a phone it also steps aside while you scroll down or type, so it never covers a field or a price */
 export function Chat({ late }: { late?: boolean }) {
   const w = settings.whatsapp, [away, setAway] = useState(!!late)
-  useEffect(() => { if (!late) return; const f = () => setAway(scrollY < innerHeight * .6); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [late])
+  useEffect(() => {
+    const small = matchMedia('(max-width: 860px)'); let last = scrollY, typing = false
+    const see = () => {
+      const y = scrollY, end = y + innerHeight > document.documentElement.scrollHeight - 60
+      if (late && y < innerHeight * .6) setAway(true)
+      else if (!small.matches) setAway(false)
+      else if (typing) setAway(true)
+      else if (end) setAway(false)
+      else if (Math.abs(y - last) < 8) return // a resting thumb
+      else setAway(y > last && y > 60) // 60: an iPhone bounces at the top
+      last = y
+    }
+    const focus = (e: FocusEvent) => { typing = e.type === 'focusin' && (e.target as Element).matches('input:not([type=radio],[type=checkbox],[type=file]), textarea, select'); if (small.matches) { if (typing) setAway(true); else see() } }
+    if (late) see()
+    addEventListener('scroll', see, { passive: true }); addEventListener('focusin', focus); addEventListener('focusout', focus)
+    return () => { removeEventListener('scroll', see); removeEventListener('focusin', focus); removeEventListener('focusout', focus) }
+  }, [late])
   const all = { className: 'chat' + (away ? ' away' : ''), 'aria-label': 'Chat on WhatsApp', tabIndex: away ? -1 : undefined, children: <Icon name="chat" /> }
   return w ? <a {...all} href={`https://wa.me/${w}`} /> : <L {...all} href="/help#contact" />
 }
