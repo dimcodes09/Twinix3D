@@ -3,6 +3,9 @@ export const tidyPhone = (v: string) => v.replace(/[\s-]/g, '').replace(/^(\+?91
 export const okPhone = (v: string) => /^[6-9]\d{9}$/.test(tidyPhone(v))
 export const okEmail = (v: string) => /^[\w.%+'-]{1,64}@([a-z\d-]+\.)+[a-z\d-]{2,}$/i.test(v.trim()) && v.trim().length <= 254
 export const okPin = (v: string) => /^[1-9]\d{5}$/.test(v)
+/* A shop that may only deliver at home also checks the pincode, or somebody far away could just pick our state. Only states we know the pincodes of; others pass. 49 is Chhattisgarh */
+const pinsOf: Record<string, RegExp> = { 'Madhya Pradesh': /^4[5-8]/ }
+export const pinIn = (pin: string, state: string) => pinsOf[state]?.test(pin) ?? true
 /* the last letter of a GSTIN is worked out from the others, so a typing mistake shows */
 export function okGstin(v: string) {
   const g = v.trim().toUpperCase(), abc = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/.test(g)) return false

@@ -4,7 +4,7 @@ import { L, useGo } from '@/components/L'
 import { Shell } from '@/components/Shell'
 import { Summary } from '@/components/Summary'
 import { Unfinished } from '@/components/Unfinished'
-import { filled, firstProblem, okEmail, okGstin, okName, okPhone, okPin, states } from '@/lib/contact'
+import { filled, firstProblem, okEmail, okGstin, okName, okPhone, okPin, pinIn, states } from '@/lib/contact'
 import { refOf } from '@/lib/orders'
 import { payIn } from '@/lib/razorpay-window'
 import { inr, onlyIn, settings } from '@/lib/settings'
@@ -38,7 +38,7 @@ export function Checkout({ me, online, practice }: { me: Me; online: boolean; pr
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (lock.current) return
-    const bad = firstProblem(e.currentTarget, { email: [okEmail, 'Check your email address.'], phone: [okPhone, 'Add a 10-digit mobile number.'], name: [okName, filled(String(new FormData(e.currentTarget).get('name'))) ? 'Write your name without @, < or long numbers.' : 'Add your full name.'], pin: [okPin, 'A pincode has 6 digits, like 411001.'], address: [v => v.trim().length > 4, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'], gstin: [v => !v.trim() || okGstin(v), 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.'] })
+    const bad = firstProblem(e.currentTarget, { email: [okEmail, 'Check your email address.'], phone: [okPhone, 'Add a 10-digit mobile number.'], name: [okName, filled(String(new FormData(e.currentTarget).get('name'))) ? 'Write your name without @, < or long numbers.' : 'Add your full name.'], pin: [v => okPin(v) && pinIn(v, home), okPin(String(new FormData(e.currentTarget).get('pin'))) ? `This pincode is not in ${home}. For now we deliver inside ${home} only.` : 'A pincode has 6 digits, like 411001.'], address: [v => v.trim().length > 4, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'], gstin: [v => !v.trim() || okGstin(v), 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.'] })
     setErr(bad); setBefore(''); if (bad) return
     if (bag.some(l => l.qty > most(product(l.slug)!, l))) return setErr('Something in your bag sold out. Open your bag to change it.')
     if (stuck) return setErr(online ? 'Choose how to pay.' : `Paying online is not switched on yet, and cash on delivery works up to ${inr(settings.codLimit)}.`)

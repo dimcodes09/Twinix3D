@@ -11,9 +11,10 @@ import { Tile } from '@/components/Tile'
 import { Toast } from '@/components/Toast'
 import { Viewer, type ViewerApi } from '@/components/Viewer'
 import { colour, colours } from '@/lib/colours'
+import { okPin, pinIn } from '@/lib/contact'
 import { material, type MatId } from '@/lib/materials'
 import { firstPick, has3d, keep, products, readyQty, soldOut, themeOf, vars, wallThemes, type Pick, type Product } from '@/lib/products'
-import { inr, settings } from '@/lib/settings'
+import { inr, onlyIn, settings } from '@/lib/settings'
 import type { Rating } from '@/lib/server/reviews'
 import { add, most, priceOf, toggleWish, useStore } from '@/lib/store'
 
@@ -37,7 +38,7 @@ export function ProductPage({ p, said }: { p: Product; said: Rating }) {
     now.current = v.colour; view.current?.colour(colour(v.colour).hex); history.replaceState(history.state, '', v.colour === p.colour ? '#' : '#' + v.colour)
   }
   useEffect(() => { const h = location.hash.slice(1); if (colours.some(x => x.id === h) && (p.toOrder || shelfOnly!.includes(h))) choose({ colour: h }) }, [])
-  const check = (e: React.FormEvent) => { e.preventDefault(); setPlace(/^[1-9]\d{5}$/.test(pin) ? pin : 'bad') }
+  const check = (e: React.FormEvent) => { e.preventDefault(); setPlace(!okPin(pin) ? 'bad' : pinIn(pin, home) ? pin : 'far') }, home = onlyIn(settings)
   const days = instant ? [3, 6] : [p.days + 3, p.days + 7], main = p.shot ? 1 : 0, views = main + p.photos.length, at = (i: number) => p.photos[i - main]
 
   return (
@@ -63,7 +64,7 @@ export function ProductPage({ p, said }: { p: Product; said: Rating }) {
           <div className="when">
             <p>{gone ? <><b>Sold out.</b> Save it to your wishlist, or ask us to print one for you on <L className="link" href="/custom">Make your own</L>.</> : instant ? <><b>Ready to ship.</b> {left} in stock in {colour(c).name}.</> : <><b>Printed for you.</b> This choice takes about {p.days} day{p.days === 1 ? '' : 's'} to print.</>}</p>
             {!gone && <><form onSubmit={check}><label className="vh" htmlFor="pin">Pincode</label><input id="pin" inputMode="numeric" autoComplete="postal-code" maxLength={6} placeholder="Your pincode" value={pin} onChange={e => { setPin(e.target.value.replace(/\D/g, '')); setPlace('') }} /><button className="btn press">Check</button></form>
-            <p role="status" className={place === 'bad' ? 'err' : ''}>{place === 'bad' ? 'A pincode has 6 digits, like 411001.' : place ? `Reaches ${place} in about ${days[0]} to ${days[1]} days. Example until Shiprocket is connected.` : ''}</p></>}
+            <p role="status" className={place === 'bad' || place === 'far' ? 'err' : ''}>{place === 'bad' ? 'A pincode has 6 digits, like 411001.' : place === 'far' ? `This pincode is not in ${home}. For now we deliver inside ${home} only.` : place ? `Reaches ${place} in about ${days[0]} to ${days[1]} days. Example until Shiprocket is connected.` : home ? `For now we deliver inside ${home} only.` : ''}</p></>}
           </div>
           <div className="addrow">
             {!gone && <div className="qty"><button type="button" aria-label="One less" disabled={qty < 2} onClick={() => setQty(qty - 1)}><Icon name="minus" /></button><b aria-live="polite">{qty}</b><button type="button" aria-label="One more" disabled={qty >= top} onClick={() => setQty(qty + 1)}><Icon name="plus" /></button></div>}

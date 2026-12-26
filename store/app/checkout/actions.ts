@@ -2,7 +2,7 @@
 import { updateTag } from 'next/cache'
 import { after } from 'next/server'
 import { colours } from '@/lib/colours'
-import { filled, okEmail, okGstin, okName, okPhone, okPin, plain, states, tidyName, tidyPhone } from '@/lib/contact'
+import { filled, okEmail, okGstin, okName, okPhone, okPin, pinIn, plain, states, tidyName, tidyPhone } from '@/lib/contact'
 import { okKey, okNo, type Coupon, type OrderView } from '@/lib/orders'
 import { DOWN, tidy } from '@/lib/server/codes'
 import { allow, visitor } from '@/lib/server/limit'
@@ -50,6 +50,7 @@ export async function placeOrder(a: Ask): Promise<Placed> {
     if (!states.includes(to.state)) return { error: 'Choose your state.' }
     const rules = await shopRules(), home = onlyIn(rules); if (!isPreview && !rules.state) return { error: 'The shop is not open for orders yet.' } // the owner has not filled in the business
     if (home && to.state !== home) { updateTag('rules'); return { error: `For now we deliver inside ${home} only.` } }
+    if (home && !pinIn(to.pin, home)) return { error: `This pincode is not in ${home}. For now we deliver inside ${home} only.` }
     if (to.gstin && !okGstin(to.gstin)) return { error: 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.' }
     if (!okKey(a.key) || (a.prev && !okKey(a.prev)) || !['online', 'cod'].includes(a.pay) || !Number.isInteger(a.total) || !Array.isArray(a.lines) || !a.lines.length || a.lines.length > 30) return { error: DOWN }
     const lines = a.lines.map(l => ({ slug: String(l.slug), colour: String(l.colour), size: Number(l.size), mat: String(l.mat), qty: Number(l.qty) }))

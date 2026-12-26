@@ -77,7 +77,7 @@ test('admin: an old session renews, and signing out really ends it', async () =>
 test('guest: buys without an account', async () => {
   const p = guest = await person(390); await p.go('/product/ashta'); await p.click('Add to bag'); await p.until('document.querySelector(".bagbtn").textContent.trim()==="1"', 'bag shows 1'); await p.go('/bag'); await p.until('document.querySelectorAll(".bagline").length===1', 'one line in the bag'); await p.go('/checkout')
   await p.until('document.querySelector("button[form=pay]")'); await p.click('Pay ₹'); await p.sees('Check your email address.')
-  for (const [k, v] of Object.entries({ email: mail('guest'), phone: '70' + String(parseInt(run, 16) % 1e8).padStart(8, '0'), name: 'Test', pin: '411001', address: '12 Sample Road', city: 'Pune', state: 'Maharashtra' })) await p.type(`[name=${k}]`, v)
+  for (const [k, v] of Object.entries({ email: mail('guest'), phone: '70' + String(parseInt(run, 16) % 1e8).padStart(8, '0'), name: 'Test', pin: '462001', address: '12 Sample Road', city: 'Bhopal', state: 'Madhya Pradesh' })) await p.type(`[name=${k}]`, v)
   await p.js(`[...document.querySelectorAll('[name=pay]')][1].click()`); await p.click('Place order'); await p.until('location.pathname==="/order"'); await p.sees('Pay ₹'); await p.sees('We contact you to confirm'); assert.equal(await p.js('return document.querySelector(".bagbtn").textContent.trim()'), '0'); await p.go('/account'); await p.sees('Send me a code'); await p.pic('9-guest-order')
 })
 test('guessing codes is stopped after 6 tries, even with the right code', async () => {
