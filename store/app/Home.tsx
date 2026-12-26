@@ -11,17 +11,22 @@ import { Tile } from '@/components/Tile'
 import { Toast } from '@/components/Toast'
 import { colour } from '@/lib/colours'
 import { give } from '@/lib/handoff'
-import { product, products, themeOf, vars, wallThemes, type Product } from '@/lib/products'
+import { firstPick, has3d, product, products, soldOut, themeOf, vars, wallThemes, type Product } from '@/lib/products'
 import { inr } from '@/lib/settings'
 import { add } from '@/lib/store'
 
-const lead = ['gaja', 'ashta', 'lehar', 'billi', 'jaali', 'diya'].map(s => product(s)!)
-const best = ['jaali', 'ashta', 'chand', 'gamla', 'billi', 'gaja'].map(s => product(s)!)
-const bestThemes = wallThemes(best), fresh = products.filter(p => p.tag === 'New'), freshThemes = wallThemes(fresh)
+/* big stage: products marked "Show on the home page". Wall: six more, best sellers first. */
+function pickHome() {
+  const all = products(), solid = all.filter(has3d), chosen = solid.filter(p => p.hero && p.toOrder), lead = (chosen.length ? chosen : solid.length ? solid : all).slice(0, 8)
+  const say = ['jaali', 'ashta', 'chand', 'gamla', 'billi', 'gaja'].map(product), kept = say.every(p => p && !soldOut(p)) && all.length <= 10, rank = (p: Product) => (p.tag === 'Best seller' ? 0 : 2) + (soldOut(p) ? 4 : 0) + (has3d(p) ? 0 : 1)
+  const best = (kept ? say as Product[] : [...all].sort((a, b) => rank(a) - rank(b))).slice(0, all.length >= 6 ? 6 : all.length), fresh = all.filter(p => p.tag === 'New').slice(0, 8)
+  return { lead, best, bestThemes: wallThemes(best), fresh, freshThemes: wallThemes(fresh) }
+}
 type Engine = { leave(): Promise<void>; enter(p: Product, hex: string): Promise<void>; colour(hex: string): void; destroy(): void; load(p: Product): Promise<unknown> }
 
-export function Home() {
-  const [at, setAt] = useState({ i: 0, c: lead[0].colour }), [added, setAdded] = useState(0), [flat, setFlat] = useState(false), [on, setOn] = useState(false), [still, setStill] = useState(true) // still: the picture, faded out once the first layers are drawn
+export function Home() { const [h] = useState(pickHome); return h.lead.length ? <Full {...h} /> : <Shell><div className="page"><div className="empty"><h1>The shelves are being filled</h1><p>Until then, send us your own file or photo.</p><L className="btn press" href="/custom">Make your own</L></div></div></Shell> }
+function Full({ lead, best, bestThemes, fresh, freshThemes }: ReturnType<typeof pickHome>) {
+  const [at, setAt] = useState({ i: 0, c: lead[0].colour }), [added, setAdded] = useState(0), [full, setFull] = useState(false), [flat, setFlat] = useState(false), [on, setOn] = useState(false), [still, setStill] = useState(true) // still: the picture, faded out once the first layers are drawn
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), wall = useRef<HTMLDivElement>(null), path = useRef<SVGPathElement>(null), engine = useRef<Engine>(null), busy = useRef(false), now = useRef(at)
   const go = useGo(), p = lead[at.i], t = themeOf(p, at.c)
 
@@ -70,7 +75,7 @@ export function Home() {
         <div className="dock">
           <div className="info"><p>{p.what}</p><strong>{inr(p.price)}</strong></div>
           <Spools value={at.c} onChange={paint} />
-          <div className="go"><L className="btn line press" href={`/product/${p.slug}#${at.c}`}>See it</L><button type="button" className="btn press" onClick={() => { add({ slug: p.slug, colour: at.c, size: 0, qty: 1 }); setAdded(added + 1) }}>Add to bag</button></div>
+          <div className="go"><L className="btn line press" href={`/product/${p.slug}#${at.c}`}>See it</L><button type="button" className="btn press" onClick={() => { setFull(!add({ slug: p.slug, ...firstPick(p, at.c), qty: 1 })); setAdded(added + 1) }}>Add to bag</button></div>
         </div>
       </section>
       <section className="wall">
@@ -82,9 +87,9 @@ export function Home() {
         <div><h2><span>Your file.</span> <span>Your colour.</span> <span>Our printer.</span></h2><p>Drop a 3D file or just a photo of what you want. See it in your colour, then we reply with a price.</p></div>
         <Drop onFiles={async f => { await give(f); go('/custom') }} />
       </section>
-      <section className="new"><h2>New on the print bed</h2><div className="tiles">{fresh.map((b, i) => <Tile key={b.slug} p={b} theme={freshThemes[i]} />)}</div></section>
+      {fresh.length > 0 && <section className="new"><h2>New on the print bed</h2><div className="tiles">{fresh.map((b, i) => <Tile key={b.slug} p={b} theme={freshThemes[i]} />)}</div></section>}
       <section className="bulkline"><div><h2>Need twenty or more?</h2><p>Gifts, event giveaways or parts for your business. The price per piece drops from 20 pieces.</p></div><L className="btn press" href="/bulk">Ask for a bulk price</L></section>
-      <Toast n={added} />
+      <Toast n={added} full={full} />
     </Shell>
   )
 }

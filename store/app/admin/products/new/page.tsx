@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { gate } from '@/lib/server/staff'
-import { NewProduct } from './NewProduct'
-export default function Page() { return gate('products', <NewProduct />) }
+import { Editor } from '../Editor'
+export default async function Page() { return gate('products', <Editor id={randomUUID()} />) }

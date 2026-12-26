@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { colour } from '@/lib/colours'
-import { themeOf, vars, type Product } from '@/lib/products'
+import { anyReady, soldOut, themeOf, vars, type Product } from '@/lib/products'
 import type { Theme } from '@/lib/theme'
 import { inr } from '@/lib/settings'
 import { toggleWish, useStore } from '@/lib/store'
@@ -19,8 +19,8 @@ export function Tile({ p, theme, eager }: { p: Product; theme: Theme; eager?: bo
       <Shot p={p} colour={c} eager={eager} />
       <button type="button" className="save press" aria-pressed={saved} aria-label={`Save ${p.name}`} onClick={() => toggleWish(p.slug)}><Icon name="heart" fill={saved} /></button>
       <div className="tilefoot">
-        <p><strong>{inr(p.price)}</strong>{p.was && <s>{inr(p.was)}</s>}<small>{p.stock ? 'Ready to ship' : `Printed in ${p.days} days`}</small></p>
-        <div className="dots" role="group" aria-label="Colours">{dots.map(d => <button key={d} type="button" style={{ '--c': colour(d).hex } as React.CSSProperties} aria-label={colour(d).name} aria-pressed={d === c} onClick={() => setC(d)} />)}</div>
+        <p><strong>{inr(p.price)}</strong>{p.was && <s>{inr(p.was)}</s>}<small>{soldOut(p) ? 'Sold out' : anyReady(p) ? 'Ready to ship' : `Printed in ${p.days} day${p.days === 1 ? '' : 's'}`}</small></p>
+        {p.shot && p.toOrder && <div className="dots" role="group" aria-label="Colours">{dots.map(d => <button key={d} type="button" style={{ '--c': colour(d).hex } as React.CSSProperties} aria-label={colour(d).name} aria-pressed={d === c} onClick={() => setC(d)} />)}</div>}
       </div>
     </article>
   )

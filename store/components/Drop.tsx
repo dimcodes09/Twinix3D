@@ -6,7 +6,7 @@ export function Drop({ onFiles, title = 'Drop a 3D file or a photo', small }: { 
   return (
     <label className={'dropbox' + (over ? ' over' : '')} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]) }}>
       <input type="file" multiple accept=".stl,.3mf,.obj,image/png,image/jpeg,image/webp" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f) }} />
-      <Icon name="file" /><b>{title}</b><span>{small ?? 'STL, 3MF, OBJ, JPG or PNG, up to 80 MB'}</span>
+      <Icon name="file" /><b>{title}</b><span>{small ?? 'STL, 3MF, OBJ, JPG or PNG, up to 50 MB'}</span>
     </label>
   )
 }

@@ -10,7 +10,7 @@ import { product, products, themeOf, vars } from '@/lib/products'
 import { inr, settings } from '@/lib/settings'
 
 export function Bulk() {
-  const [slug, setSlug] = useState('ashta'), [c, setC] = useState('rani'), [qty, setQty] = useState('50'), [err, setErr] = useState(''), [sent, setSent] = useState(false)
+  const [slug, setSlug] = useState(() => (product('ashta') ?? products()[0])?.slug ?? 'own'), [c, setC] = useState(() => product(slug)?.colour ?? 'rani'), [qty, setQty] = useState('50'), [err, setErr] = useState(''), [sent, setSent] = useState(false)
   useEffect(() => { const p = product(location.hash.slice(1)); if (p) { setSlug(p.slug); setC(p.colour) } }, [])
   const p = product(slug), n = +qty || 0, tier = [...settings.bulk].reverse().find(b => n >= b.from), t = themeOf(p ?? {}, c), each = p ? Math.round(p.price * (1 - (tier?.off ?? 0) / 100)) : 0
   function send(e: React.FormEvent<HTMLFormElement>) {
@@ -29,7 +29,7 @@ export function Bulk() {
         {sent ? <div className="form" role="status"><h1>Request received.</h1><p>We reply with a price, a delivery date and a sample photo before you pay anything.</p><p className="note">This is a preview, so nothing was sent.</p><div><button type="button" className="btn press" onClick={() => setSent(false)}>Ask for another</button></div></div> : (
           <form className="form" onSubmit={send} noValidate>
             <div><h1>Bulk orders</h1><p className="soft" style={{ marginTop: 14 }}>For gifts, events, shops and machine parts.</p></div>
-            <div className="row"><label>What do you need?<select value={slug} onChange={e => { setSlug(e.target.value); const x = product(e.target.value); if (x) setC(x.colour) }}>{products.map(x => <option key={x.slug} value={x.slug}>{x.name}, {x.what.toLowerCase()}</option>)}<option value="own">My own design</option></select></label><label>How many pieces?<input name="qty" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value.replace(/\D/g, '').slice(0, 5))} /></label></div>
+            <div className="row"><label>What do you need?<select value={slug} onChange={e => { setSlug(e.target.value); const x = product(e.target.value); if (x) setC(x.colour) }}>{products().map(x => <option key={x.slug} value={x.slug}>{x.name}, {x.what.toLowerCase()}</option>)}<option value="own">My own design</option></select></label><label>How many pieces?<input name="qty" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value.replace(/\D/g, '').slice(0, 5))} /></label></div>
             <Spools value={c} onChange={setC} legend="Main colour" />
             {p && n >= 20 && <div className="when"><p className="price" style={{ fontSize: 32 }}>{inr(each * n)}</p><p>{n} × {inr(each)} each, instead of {inr(p.price)}. This is an estimate. Your quote has the final price with GST and delivery.</p></div>}
             <label>Requirements<textarea name="notes" placeholder="Logo, mixed colours, packing, date you need it by" /></label>

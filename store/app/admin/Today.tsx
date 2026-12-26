@@ -1,11 +1,12 @@
+'use client'
 import { Admin, Item, Status } from '@/components/Admin'
 import { DayBars } from '@/components/DayBars'
 import { L } from '@/components/L'
-import { products } from '@/lib/products'
+import { isLow, products } from '@/lib/products'
 import { best, day, LOW, moneyOf, report, requests, sales, spools, TODAY } from '@/lib/sample'
 import { inr } from '@/lib/settings'
 export function Today() {
-  const now = report('2026-12'), old = report('2026-11'), top = best('2026-12').slice(0, 5), low = spools.filter(s => s.left < LOW).length + products.filter(p => p.stock > 0 && p.stock < 5).length
+  const now = report('2026-12'), old = report('2026-11'), top = best('2026-12').slice(0, 5), low = spools.filter(s => s.left < LOW).length + products().filter(isLow).length
   const days = Array.from({ length: 25 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).map(d => ({ x: day(d), y: sales.filter(s => s.day === d).reduce((a, s) => a + moneyOf(s).paid, 0) }))
   const jobs = [['orders', sales.filter(s => s.status === 'Confirmed').length, 'orders to confirm', '#ffd84d', '#2b2100'], ['prints', sales.filter(s => s.status === 'Confirmed' || s.status === 'Printing').length, 'to print', '#a9c6ff', '#070f4a'], ['requests', requests.filter(r => r.status === 'New').length, 'people waiting for a price', '#ffb5cf', '#4a0024'], ['stock', low, 'things running low', '#a7e6b0', '#042d16']] as const
   return (

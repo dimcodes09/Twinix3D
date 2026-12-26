@@ -5,23 +5,24 @@ import { Shell } from '@/components/Shell'
 import { Shot } from '@/components/Shot'
 import { Summary } from '@/components/Summary'
 import { colour } from '@/lib/colours'
+import { material } from '@/lib/materials'
 import { product, themeOf, vars } from '@/lib/products'
 import { inr } from '@/lib/settings'
-import { MAX, priceOf, setQty, useStore } from '@/lib/store'
+import { most, priceOf, setQty, useStore } from '@/lib/store'
 export function Bag() {
-  const { bag } = useStore()
+  const { bag } = useStore(), short = bag.some(l => l.qty > most(product(l.slug)!, l))
   return (
     <Shell><div className="page"><h1>Your bag</h1>
       {!bag.length ? <div className="empty"><h2>Nothing in here yet</h2><p>Pick something and choose its colour.</p><L className="btn press" href="/shop">Go to the shop</L></div> : (
         <div className="split">
           <ul>{bag.map(l => { const p = product(l.slug)!; return (
-            <li className="bagline" key={l.slug + l.colour + l.size} style={vars(themeOf(p, l.colour))}>
+            <li className="bagline" key={l.slug + l.colour + l.size + l.mat} style={vars(themeOf(p, l.colour))}>
               <L href={`/product/${p.slug}#${l.colour}`} aria-label={p.name}><Shot p={p} colour={l.colour} eager /></L>
-              <div><h3>{p.name}</h3><p>{colour(l.colour).name}, {p.sizes[l.size].name.toLowerCase()}</p><p className="soft">{inr(priceOf(p, l.size))} each</p></div>
-              <div className="end"><strong className="num">{inr(priceOf(p, l.size) * l.qty)}</strong>
-                <div className="qty"><button type="button" aria-label={l.qty === 1 ? `Remove ${p.name}` : 'One less'} onClick={() => setQty(l, l.qty - 1)}><Icon name={l.qty === 1 ? 'close' : 'minus'} /></button><b>{l.qty}</b><button type="button" aria-label="One more" disabled={l.qty >= MAX} onClick={() => setQty(l, l.qty + 1)}><Icon name="plus" /></button></div></div>
+              <div><h3>{p.name}</h3><p>{colour(l.colour).name}, {p.sizes[l.size].name.toLowerCase()}, {material(l.mat).name}</p><p className="soft">{inr(priceOf(p, l))} each</p>{l.qty > most(p, l) && <p className="err">{most(p, l) ? `Only ${most(p, l)} left. Lower the number to go on.` : 'Sold out. Remove it to go on.'}</p>}</div>
+              <div className="end"><strong className="num">{inr(priceOf(p, l) * l.qty)}</strong>
+                <div className="qty"><button type="button" aria-label={l.qty === 1 ? `Remove ${p.name}` : 'One less'} onClick={() => setQty(l, l.qty - 1)}><Icon name={l.qty === 1 ? 'close' : 'minus'} /></button><b>{l.qty}</b><button type="button" aria-label="One more" disabled={l.qty >= most(p, l)} onClick={() => setQty(l, l.qty + 1)}><Icon name="plus" /></button></div></div>
             </li>) })}</ul>
-          <Summary pay="online"><L className="btn full press" href="/checkout">Checkout</L></Summary>
+          <Summary pay="online">{short ? <p className="err" style={{ marginTop: 14 }}>Something in your bag sold out. Change it to go on.</p> : <L className="btn full press" href="/checkout">Checkout</L>}</Summary>
         </div>
       )}
     </div></Shell>

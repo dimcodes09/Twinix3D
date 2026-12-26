@@ -32,6 +32,8 @@
     "sms": { "enabled": false },
     "mfa": { "max_enrolled_factors": 2, "totp": { "enroll_enabled": true, "verify_enabled": true } }
   },
+  // product pictures, 3D files and original models. 50 MB is also the most the free online plan takes
+  "storage": { "enabled": true, "file_size_limit": "50MiB", "image_transformation": { "enabled": false }, "s3_protocol": { "enabled": false } },
   // not used yet, so not started
-  "realtime": { "enabled": false }, "studio": { "enabled": false }, "storage": { "enabled": false }, "edge_runtime": { "enabled": false }, "analytics": { "enabled": false }
+  "realtime": { "enabled": false }, "studio": { "enabled": false }, "edge_runtime": { "enabled": false }, "analytics": { "enabled": false }
 }

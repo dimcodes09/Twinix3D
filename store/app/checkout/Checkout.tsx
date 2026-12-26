@@ -5,7 +5,8 @@ import { Shell } from '@/components/Shell'
 import { Summary } from '@/components/Summary'
 import { filled, firstProblem, okEmail, okPhone, okPin, states } from '@/lib/contact'
 import { inr, settings } from '@/lib/settings'
-import { place, readyIn, totals, useStore } from '@/lib/store'
+import { product } from '@/lib/products'
+import { most, place, readyIn, totals, useStore } from '@/lib/store'
 
 export function Checkout() {
   const { bag, coupon } = useStore(), [pay, setPay] = useState<'online' | 'cod'>('online'), [err, setErr] = useState(''), go = useGo()
@@ -14,6 +15,7 @@ export function Checkout() {
     e.preventDefault()
     const bad = firstProblem(e.currentTarget, { email: [okEmail, 'Check your email address.'], phone: [okPhone, 'Add a 10-digit mobile number.'], name: [filled, 'Add your full name.'], pin: [okPin, 'A pincode has 6 digits, like 411001.'], address: [v => v.trim().length > 5, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'] })
     setErr(bad); if (bad) return
+    if (bag.some(l => l.qty > most(product(l.slug)!, l))) return setErr('Something in your bag sold out. Open your bag to change it.')
     const d = new FormData(e.currentTarget), id = place({ total: s.total, pay: how, name: String(d.get('name')), place: `${d.get('city')} ${d.get('pin')}` })
     go('/order#' + id)
   }

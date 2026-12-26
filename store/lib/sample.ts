@@ -1,11 +1,12 @@
-/* Sample shop data for the preview. One order list feeds every admin page, so all totals agree. Replaced by the database in step 2. */
+/* Sample shop data for the preview. One order list feeds every admin page, so all totals agree. Replaced by real orders in step 5. */
 import { colours } from './colours'
-import { products, product } from './products'
+import { starters } from './starters'
 import { settings } from './settings'
 import type { Order } from './store'
 
 export const TODAY = '2026-12-25'
 export const stages = ['Confirmed', 'Printing', 'Packed', 'Shipped', 'Delivered'] as const
+const product = (slug: string) => starters.find(p => p.slug === slug)
 export type Sale = { id: string; day: string; slug: string; colour: string; size: number; qty: number; who: string; city: string; pay: 'Online' | 'COD' | 'Offline'; status: (typeof stages)[number] | 'Returned' | 'Cancelled'; off: number }
 
 let seed = 20261225
@@ -47,7 +48,7 @@ export function report(month: string, extra: Entry[] = []) {
   const row = { orders: s.filter(x => x.status !== 'Cancelled').length, sales: sum('price') + offline, off: sum('off'), refund: sum('refund'), gst: sum('gst') + Math.round(offline * GST / (100 + GST)), making: sum('making'), pack: sum('pack'), ship: sum('ship'), fee: sum('fee'), other }
   return { ...row, profit: row.sales - row.off - row.refund - row.gst - row.making - row.pack - row.ship - row.fee - row.other }
 }
-export const best = (month: string) => products.map(p => ({ p, n: sales.filter(s => s.slug === p.slug && s.day.startsWith(month) && s.status !== 'Cancelled').reduce((a, s) => a + s.qty, 0) })).sort((a, b) => b.n - a.n)
+export const best = (month: string) => starters.map(p => ({ p, n: sales.filter(s => s.slug === p.slug && s.day.startsWith(month) && s.status !== 'Cancelled').reduce((a, s) => a + s.qty, 0) })).sort((a, b) => b.n - a.n)
 
 export const spools = colours.map((c, i) => ({ ...c, left: [820, 1640, 2300, 410, 960, 140, 1210, 700, 1900, 530, 1100, 90, 1480, 640, 780, 1000, 260, 890, 1300, 570, 2650, 750, 980, 3100, 450, 620, 1700, 380][i] }))
 export const LOW = 300 // grams
@@ -60,7 +61,7 @@ export const requests = [
 ]
 /* one finished and one running order, so the customer pages have something to show */
 export const demoOrders: Order[] = [
-  { id: 'TX1038', at: '2026-12-23T09:20:00.000Z', lines: [{ slug: 'ashta', colour: 'firozi', size: 1, qty: 1 }, { slug: 'heera', colour: 'raat', size: 0, qty: 1 }], total: 1376, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 1 },
-  { id: 'TX0991', at: '2026-12-08T12:05:00.000Z', lines: [{ slug: 'chand', colour: 'doodh', size: 0, qty: 1 }], total: 1234, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 4 },
+  { id: 'TX1038', at: '2026-12-23T09:20:00.000Z', lines: [{ slug: 'ashta', colour: 'firozi', size: 1, mat: 'pla', qty: 1 }, { slug: 'heera', colour: 'raat', size: 0, mat: 'pla', qty: 1 }], total: 1376, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 1 },
+  { id: 'TX0991', at: '2026-12-08T12:05:00.000Z', lines: [{ slug: 'chand', colour: 'doodh', size: 0, mat: 'pla', qty: 1 }], total: 1234, pay: 'online', name: 'Sample customer', place: 'Pune 411001', step: 4 },
 ]
 export const day = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-export type ViewerApi = { show(g: unknown, o?: object): void; colour(c: string): void; lamp(v: boolean): void; turn(): void; picture(w?: number, h?: number, c?: string): string; destroy(): void }
+export type ViewerApi = { shots(): { shot: string; shine: string; leaves?: string }; shape(): unknown; show(g: unknown, o?: object): void; colour(c: string): void; lamp(v: boolean): void; turn(): void; picture(w?: number, h?: number, c?: string): string; destroy(): void }
 /* the 3D canvas. onReady gets the controls; if 3D cannot run, onFail lets the page keep its photo */
 export function Viewer({ onReady, onFail, label, hide }: { onReady: (v: ViewerApi) => void; onFail?: () => void; label: string; hide?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), [on, setOn] = useState(false), cb = useRef({ onReady, onFail }); cb.current = { onReady, onFail }

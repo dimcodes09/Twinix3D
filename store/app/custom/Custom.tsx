@@ -7,13 +7,13 @@ import { Spools } from '@/components/Spools'
 import { Sweep, Word } from '@/components/Sweep'
 import { Viewer, type ViewerApi } from '@/components/Viewer'
 import { colour } from '@/lib/colours'
+import { materials } from '@/lib/materials'
 import { filled, firstProblem, okEmail, okPhone } from '@/lib/contact'
 import { take as handed } from '@/lib/handoff'
 import { themeOf, vars } from '@/lib/products'
 
 const stuff = [
-  { id: 'pla', name: 'PLA', say: 'Best for decor, gifts and models' }, { id: 'petg', name: 'PETG', say: 'Stronger, handles sun and water' },
-  { id: 'tpu', name: 'TPU', say: 'Bends like rubber' }, { id: 'help', name: 'Not sure', say: 'We will choose for you' },
+  ...materials.map(({ id, name, say }) => ({ id: id as string, name, say })), { id: 'help', name: 'Not sure', say: 'We will choose for you' },
 ]
 type File3 = { kind: 'model'; name: string; file: string; mm: number[]; grams: number } | { kind: 'photo'; name: string; file: string; url: string }
 
@@ -27,7 +27,7 @@ export function Custom() {
     const { isModel, isPhoto, LIMIT, readModel, niceName } = await import('@/lib/three/files.js')
     const m = list.find(isModel), p = list.find(isPhoto), one = m ?? p
     if (!one) return setMsg('That file type will not work here. Use STL, 3MF, OBJ, JPG or PNG.')
-    if (one.size > LIMIT) return setMsg('That file is over 80 MB. Export a lighter one, or send it to us on WhatsApp.')
+    if (one.size > LIMIT) return setMsg('That file is over 50 MB. Export a lighter one, or send it to us on WhatsApp.')
     setBusy(true); setMsg('Reading your file…'); await new Promise(r => setTimeout(r, 40))
     try {
       if (m) { const o = await readModel(m); view.current.show(o.shape, { colour: colour(now.current).hex }); setF({ kind: 'model', name: niceName(m.name), file: m.name, mm: o.mm, grams: o.grams }) }

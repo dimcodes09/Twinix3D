@@ -7,7 +7,7 @@ import { THREE } from './kit.js'
 import { settle } from './viewer.js'
 import { colourFromPixels } from '../theme-rules.js'
 
-export const LIMIT = 80e6
+export const LIMIT = 50e6 // the most the file storage takes
 export const isModel = f => /\.(stl|3mf|obj)$/i.test(f.name)
 export const isPhoto = f => /^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name)
 

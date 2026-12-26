@@ -1,0 +1,56 @@
+'use server'
+import { revalidatePath, updateTag } from 'next/cache'
+import { fileName, problem, type Draft } from '@/lib/draft'
+import { DOWN } from '@/lib/server/codes'
+import { needToAct } from '@/lib/server/staff'
+
+type DB = Awaited<ReturnType<typeof needToAct>>['db']
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, line = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim(), n = (v: unknown) => Number(v)
+/* removes files of a product that nothing points to any more. A failure here only leaves a stray file behind. */
+async function tidyFiles(db: DB, id: string, keep: string[]) {
+  for (const box of ['shop', 'originals']) try {
+    const { data } = await db.storage.from(box).list('p/' + id, { limit: 200 }), old = (data ?? []).map(f => `p/${id}/${f.name}`).filter(f => !keep.some(k => f === k || (f.startsWith(k) && /^(-lite\.bin|-shine\.webp|-leaves\.webp|\.webp|\.bin)$/.test(f.slice(k.length)))))
+    if (old.length) await db.storage.from(box).remove(old)
+  } catch (e) { console.error('tidyFiles', e) }
+}
+export async function saveProduct(raw: Draft): Promise<{ error?: string; slug?: string }> {
+  try {
+    const { db } = await needToAct('products'); if (!uuid.test(raw.id)) return { error: DOWN }
+    const { data: known, error: e1 } = await db.from('products').select('cat').limit(1000); if (e1) throw e1
+    const cat = line(raw.cat), d: Draft = {
+      id: raw.id, seen: raw.seen && String(raw.seen), live: raw.live === true, name: line(raw.name), what: line(raw.what), about: String(raw.about ?? '').trim(), cat: known.find(k => k.cat.toLowerCase() === cat.toLowerCase())?.cat ?? cat,
+      price: n(raw.price), was: raw.was === null ? null : n(raw.was), tag: raw.tag === 'New' || raw.tag === 'Best seller' ? raw.tag : null, hero: raw.hero === true, toOrder: raw.toOrder === true, days: n(raw.days), grams: n(raw.grams), hours: Math.round(n(raw.hours) * 10) / 10,
+      colour: String(raw.colour), light: raw.light === true, plant: raw.plant === true, cost: raw.cost === null ? null : n(raw.cost),
+      sizes: raw.sizes.slice(0, 7).map(s => ({ name: line(s.name), mm: n(s.mm), add: n(s.add) })), mats: raw.mats.slice(0, 4).map(m => ({ id: m.id, add: n(m.add) })), theme: raw.theme && { kind: raw.theme.kind, bg: raw.theme.bg, ink: raw.theme.ink, word: raw.theme.word, onInk: raw.theme.onInk, name: line(raw.theme.name).slice(0, 30) },
+      shot: raw.shot, model: raw.model, photos: raw.photos.slice(0, 9), original: raw.original, originalName: raw.originalName && line(raw.originalName).slice(0, 120), ready: raw.ready && raw.ready.slice(0, 400).map(r => ({ colour: String(r.colour), size: n(r.size), mat: r.mat, qty: n(r.qty) })),
+    }
+    const wrong = problem(d); if (wrong) return { error: wrong }
+    for (const f of [d.shot, d.model, ...d.photos]) if (f && !/^\/(shots|models)\/[a-z]+$/.test(f) && fileName.exec(f)?.[1] !== d.id) return { error: DOWN } // only this product's own files
+    if (d.original && !d.original.startsWith(`p/${d.id}/`)) return { error: DOWN }
+    const { data: was } = d.seen ? await db.from('products').select('form').eq('id', d.id).maybeSingle() : { data: null }
+    const { data: slug, error } = await db.rpc('save_product', {
+      p: { id: d.id, live: d.live, name: d.name, what: d.what, about: d.about, cat: d.cat, price: d.price, was: d.was, tag: d.tag, hero: d.hero, to_order: d.toOrder, days: d.days, grams: d.grams, hours: d.hours, colour: d.colour, light: d.light, plant: d.plant, sizes: d.sizes, materials: d.mats, theme: d.theme, shot: d.shot, model: d.model, form: d.model ? null : d.shot?.startsWith('/shots/') ? was?.form ?? null : null, photos: d.photos },
+      private_part: { cost: d.cost, original: d.original, original_name: d.originalName }, stock: d.ready, seen: d.seen,
+    })
+    if (error?.message.includes('changed_elsewhere')) return { error: 'This product was changed in another window. Open it again to see the latest, then make your change.' }
+    if (error) throw error
+    updateTag('products'); revalidatePath('/admin/products')
+    await tidyFiles(db, d.id, [d.shot, d.model, ...d.photos].filter(f => f?.startsWith('/files/')).map(f => f!.slice(7)).concat(d.original ?? []))
+    return { slug }
+  } catch (e) { console.error('saveProduct', e); return { error: DOWN } }
+}
+export async function showProduct(id: string, live: boolean) {
+  try {
+    const { db } = await needToAct('products'), { error, count } = await db.from('products').update({ live: live === true }, { count: 'exact' }).eq('id', id)
+    if (error?.code === '23514') return 'Add a 3D file or a photo before you put it in the shop.'
+    if (error || count !== 1) throw error ?? Error('nothing changed')
+    updateTag('products'); revalidatePath('/admin/products')
+  } catch (e) { console.error('showProduct', e); return DOWN }
+}
+export async function deleteProduct(id: string) {
+  try {
+    const { db } = await needToAct('products'), { error, count } = await db.from('products').delete({ count: 'exact' }).eq('id', id)
+    if (error || count !== 1) throw error ?? Error('nothing deleted')
+    updateTag('products'); revalidatePath('/admin/products'); await tidyFiles(db, id, [])
+  } catch (e) { console.error('deleteProduct', e); return DOWN }
+}

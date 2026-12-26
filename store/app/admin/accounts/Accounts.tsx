@@ -1,14 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { Admin } from '@/components/Admin'
-import { product } from '@/lib/products'
+import { anyProduct } from '@/lib/products'
 import { day, expenses, moneyOf, report, sales, TODAY, type Entry } from '@/lib/sample'
 import { inr } from '@/lib/settings'
 const groups = ['Filament', 'Electricity', 'Packaging', 'Shipping', 'Maintenance', 'Ads', 'Software', 'Other'], money = (n: number) => (n < 0 ? '−' : '') + inr(Math.abs(n))
 export function Accounts() {
   const [month, setMonth] = useState('2026-12'), [mine, setMine] = useState<Entry[]>([]), [kind, setKind] = useState<Entry['kind']>('Expense'), [err, setErr] = useState('')
   const r = report(month, mine), out = ([['Making', r.making], ['GST to pay', r.gst], ['Refunds', r.refund], ['Other expenses', r.other], ['Discounts', r.off], ['Courier', r.ship], ['Payment fees', r.fee], ['Packaging', r.pack]] as [string, number][]).sort((a, b) => b[1] - a[1]), most = Math.max(...out.map(o => o[1]), 1)
-  const book = [...mine, ...expenses, ...sales.filter(s => s.status !== 'Cancelled').map(s => ({ day: s.day, what: `${s.id}, ${product(s.slug)!.name}`, kind: 'Sale' as const, group: s.pay, amount: moneyOf(s).paid }))].filter(e => e.day.startsWith(month)).sort((a, b) => b.day.localeCompare(a.day))
+  const book = [...mine, ...expenses, ...sales.filter(s => s.status !== 'Cancelled').map(s => ({ day: s.day, what: `${s.id}, ${anyProduct(s.slug)!.name}`, kind: 'Sale' as const, group: s.pay, amount: moneyOf(s).paid }))].filter(e => e.day.startsWith(month)).sort((a, b) => b.day.localeCompare(a.day))
   function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = e.currentTarget, d = new FormData(f), amount = Math.round(+String(d.get('amount')).replace(/[^\d.]/g, '')), what = String(d.get('what')).trim()
     if (!what || !(amount > 0)) return setErr('Add what it was and the amount.')

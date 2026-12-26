@@ -25,14 +25,14 @@ async function secondStep(db) {
 const nothing = r => assert.ok(r.error || !r.data?.length, 'got data: ' + JSON.stringify(r.data))
 const role = async db => (await db.rpc('my_role')).data
 const address = { line: '12 Sample Road', city: 'Pune', state: 'Maharashtra', pin: '411001' }
-let anon, asha, ravi, owner, maker, half
+let anon, asha, ravi, owner, maker, maker2, half
 before(async () => {
-  anon = make(); [asha, ravi, owner, maker, half] = await Promise.all(['asha', 'ravi', 'owner', 'maker', 'half'].map(signedIn))
-  for (const [db, n, r] of [[owner, 'owner', 'owner'], [maker, 'maker', 'maker'], [half, 'half', 'owner']]) assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(n), role: r })).error)
-  await Promise.all([secondStep(owner), secondStep(maker)])
+  anon = make(); [asha, ravi, owner, maker, maker2, half] = await Promise.all(['asha', 'ravi', 'owner', 'maker', 'maker2', 'half'].map(signedIn))
+  for (const [db, n, r] of [[owner, 'owner', 'owner'], [maker, 'maker', 'maker'], [maker2, 'maker2', 'maker'], [half, 'half', 'owner']]) assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(n), role: r })).error)
+  await Promise.all([secondStep(owner), secondStep(maker), secondStep(maker2)])
   for (const [db, n, p] of [[asha, 'Asha', '9876543210'], [ravi, 'Ravi', '9876500000']]) assert.ifError((await db.rpc('save_details', { p_name: n, p_phone: p, p_line: address.line, p_city: address.city, p_state: address.state, p_pin: address.pin })).error)
 })
-after(() => sql(`set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`))
+after(() => sql(`delete from public.products where what like '%${run}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`))
 
 test('a customer sees their own details and nobody else’s', async () => {
   for (const t of ['profiles', 'addresses']) {
@@ -101,6 +101,36 @@ test('passwords do not work, not even through the login system itself', async ()
   await v.auth.updateUser({ password: pass }); assert.ok((await make().auth.signInWithPassword({ email: victim, password: pass })).error)
   assert.equal(sql("select count(*) from auth.users where encrypted_password <> ''"), '0')
 })
+const thing = (id, o = {}) => ({ id, live: true, name: 'Test', what: 'Test thing ' + run, about: '', cat: 'Desk', price: 500, was: null, tag: null, hero: false, to_order: true, days: 2, grams: 40, hours: 3, colour: 'neel', light: false, plant: false, sizes: [{ name: 'Regular', mm: 100, add: 0 }], materials: [{ id: 'pla', add: 0 }], theme: null, shot: `/files/p/${id}/shot-1`, model: null, form: null, photos: [], ...o })
+const save = (db, p, o = {}) => db.rpc('save_product', { p, private_part: { cost: 123, original: `p/${p.id}/original-1`, original_name: 'mine.stl' }, stock: [{ colour: 'neel', size: 0, mat: 'pla', qty: 3 }], seen: null, ...o })
+test('products: only an owner can add, change or delete them, and it is logged', async () => {
+  const id = randomUUID(), hid = randomUUID()
+  for (const db of [anon, asha, maker2, half]) { assert.ok((await save(db, thing(randomUUID()))).error, 'someone else added a product'); assert.ok((await db.from('products').insert({ ...thing(randomUUID()), slug: 'x' + run })).error) }
+  const r = await save(owner, thing(id)); assert.ifError(r.error); assert.match(r.data, /^test-test-thing/); assert.ifError((await save(owner, thing(hid, { live: false, name: 'Hidden' }))).error)
+  for (const db of [anon, asha]) {
+    assert.equal((await db.from('products').select('name, product_stock(qty)').eq('id', id).single()).data.product_stock[0].qty, 3); nothing(await db.from('products').select('*').eq('id', hid)); nothing(await db.from('product_stock').select('*').eq('product_id', hid))
+    nothing(await db.from('products').update({ price: 1 }).eq('id', id).select()); nothing(await db.from('products').delete().eq('id', id).select()); nothing(await db.from('product_stock').update({ qty: 999 }).eq('product_id', id).select())
+  }
+  for (const db of [anon, asha, maker2, half]) { nothing(await db.from('product_private').select('*')); nothing(await db.from('products').select('*, product_private(cost)').eq('id', id).not('product_private', 'is', null)) } // making cost and file names stay ours
+  nothing(await maker2.from('products').update({ price: 1 }).eq('id', id).select()); assert.equal((await maker2.rpc('add_stock', { p_id: id, p_colour: 'neel', p_size: 0, p_mat: 'pla', p_by: 1 })).data, 4); assert.equal((await asha.rpc('add_stock', { p_id: id, p_colour: 'neel', p_size: 0, p_mat: 'pla', p_by: 5 })).data, null)
+  const { data: now } = await owner.from('products').select('updated_at').eq('id', id).single(); assert.ifError((await save(owner, thing(id, { price: 650 }), { stock: null, seen: now.updated_at })).error); assert.match((await save(owner, thing(id, { price: 700 }), { seen: now.updated_at })).error.message, /changed_elsewhere/)
+  assert.deepEqual((await owner.from('products').select('price, product_stock(qty)').eq('id', id).single()).data, { price: 650, product_stock: [{ qty: 4 }] })
+  const { data: log } = await owner.from('audit_log').select('action, detail, target').eq('target', 'Test').order('id'); assert.deepEqual(log.slice(-2).map(l => l.action), ['product added', 'product changed']); assert.deepEqual(log.at(-1).detail, { price: [500, 650] })
+  await owner.from('products').delete().in('id', [id, hid]); assert.equal(sql(`select count(*) from public.product_stock where product_id = '${id}'`), '0')
+})
+test('products: nonsense is refused by the database itself', async () => {
+  for (const o of [{ price: 0 }, { price: -5 }, { was: 400 }, { sizes: [] }, { sizes: [{ name: 'a' }] }, { sizes: [{ name: 'a', mm: 100, add: -90 }] }, { materials: [] }, { materials: [{ id: 'gold', add: 0 }] }, { materials: [{ id: 'pla', add: 0 }, { id: 'pla', add: 5 }] }, { photos: ['https://evil.example/x'] }, { photos: ['/files/p/../../x'] }, { shot: 'javascript:alert(1)' }, { theme: { bg: 'url(//evil.example)', ink: '#000000', word: '#000000', onInk: '#000000' } }, { shot: null }, { name: 'x'.repeat(15) }]) assert.ok((await save(owner, thing(randomUUID(), o))).error, 'accepted ' + JSON.stringify(o))
+})
+test('files: strangers, customers and helpers cannot add, list, read or delete them', async () => {
+  const at = `p/${randomUUID()}/original-1`, body = new Blob(['solid secret']), opt = { contentType: 'application/octet-stream' }; assert.ifError((await owner.storage.from('originals').upload(at, body, opt)).error); assert.ifError((await owner.storage.from('shop').upload(at + '.bin', body, opt)).error)
+  for (const db of [anon, asha, maker2, half]) {
+    for (const box of ['shop', 'originals']) { assert.ok((await db.storage.from(box).upload(`p/${randomUUID()}/evil-1.bin`, body, opt)).error, 'uploaded to ' + box); nothing(await db.storage.from(box).list('p')); await db.storage.from(box).remove([at, at + '.bin']); assert.ok((await db.storage.from(box).update(box === 'shop' ? at + '.bin' : at, new Blob(['changed']), opt)).error) }
+    assert.ok((await db.storage.from('originals').download(at)).error, 'read an original'); assert.ok((await db.storage.from('originals').createSignedUrl(at, 60)).error)
+  }
+  assert.equal((await fetch(`${url}/storage/v1/object/public/originals/${at}`)).ok, false); assert.equal(await (await owner.storage.from('originals').download(at)).data.text(), 'solid secret')
+  assert.ok((await owner.storage.from('shop').upload('evil.html', body, opt)).error, 'any file name is accepted'); assert.ok((await owner.storage.from('shop').upload(`p/${randomUUID()}/../../x.bin`, body, opt)).error)
+  assert.equal((await owner.storage.from('originals').remove([at])).data.length, 1); assert.equal((await owner.storage.from('shop').remove([at + '.bin'])).data.length, 1)
+})
 test('attempt limits count correctly, even when hit at the same moment', async () => {
   const r = await Promise.all(Array.from({ length: 20 }, () => all.rpc('take_attempt', { p_key: 'test' + run, p_max: 5, p_seconds: 60 }))); assert.equal(r.filter(x => x.data === true).length, 5)
 })
@@ -108,6 +138,6 @@ test('every table is locked and no private function is open (also checks tables 
   assert.equal(sql("select string_agg(relname, ', ') from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity"), '')
   assert.equal(sql("select string_agg(c.relname, ', ') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and not exists (select 1 from pg_policy p where p.polrelid = c.oid)"), '')
   assert.equal(sql("select coalesce(string_agg(p.proname, ', ' order by 1), '') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')"), '')
-  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'my_role, save_details, staff_role')
+  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'add_stock, my_role, product_ok, save_details, save_product, staff_role')
   assert.equal(sql("select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosecdef and not coalesce(p.proconfig::text like '%search_path%', false)"), '')
 })

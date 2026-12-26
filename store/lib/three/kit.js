@@ -68,28 +68,6 @@ export function printDepth(mesh) {
   mesh.customDepthMaterial = d; return mesh
 }
 
-/* ---------- sculpted models ---------- */
-const cache = {}
-export function sculpture(name) {
-  return cache[name] ??= fetch(`${self.__base ?? ''}/models/${name}.json`).then(r => { if (!r.ok) throw Error('model ' + name); return r.json() }).then(([m]) => { const b = Uint8Array.from(atob(m.data), c => c.charCodeAt(0)).buffer
-    const [nv, ni, wv, wi, K] = new Uint32Array(b, 0, 5); let o = 20
-    const g = new THREE.BufferGeometry(), ib = (arr, n, norm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(arr, 4), 3, 0, norm)
-    const toF = (a, n) => { const f = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) f[i * 3 + k] = a[i * 4 + k] / K; return f }
-    g.setAttribute('position', new THREE.BufferAttribute(toF(new Int16Array(b, o, nv * 4), nv), 3)); o += nv * 8
-    g.setAttribute('normal', ib(new Int8Array(b, o, nv * 4), nv, true)); o += nv * 4
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o, ni), 1)); o += ni * 4
-    const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(toF(new Int16Array(b, o, wv * 4), wv), 3)); o += wv * 8
-    w.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(o, o + wi * 2)), 1))
-    g.computeBoundingBox(); return { solid: g, wire: w }
-  })
-}
-/* wire "digital file" shown only above the print height */
-export function wireMat(color, opacity = .35) {
-  const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }); const u = m.userData.u = { uPrint: { value: -9 } }
-  m.onBeforeCompile = s => { s.uniforms.uPrint = u.uPrint; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY;uniform float uPrint;').replace('#include <clipping_planes_fragment>', 'if(vY<uPrint)discard;') }
-  return m
-}
-
 /* ---------- parametric prints: closed shells with real wall thickness ---------- */
 export function shell(profile, { h = 2, wall = .06, seg = 220, rows = 120, floor = .07, open = true } = {}) {
   // profile(t, a) -> radius. outer wall up, lip, inner wall down, floor
@@ -135,6 +113,11 @@ export function nozzle() {
 /* a lit lamp glows in its own plastic colour, warmed up */
 export const glowOf = (u, c) => u.uLightC.value.set('#ffd08a').lerp(new THREE.Color(c), .45)
 
-/* the 3D shape of a shop product */
+/* the 3D shape of a shop product, or null when it only has photos */
 const shapes = {}
-export const shapeOf = (p, lite = innerWidth < 800) => shapes[(p.model || p.form) + lite] ??= p.form ? Promise.resolve().then(() => forms[p.form]()) : sculpture(p.model + (lite ? '-lite' : '')).then(g => g.solid)
+export const has3d = p => !!(p.form || p.model)
+export const shapeOf = (p, lite = innerWidth < 800) => {
+  if (!has3d(p)) return Promise.reject(Error('no 3D for this product'))
+  const k = p.form ?? p.model + (lite ? '-lite' : '')
+  return shapes[k] ??= (p.form ? Promise.resolve().then(() => forms[p.form]()) : fetch(k + '.bin').then(async r => { if (!r.ok) throw Error('model ' + k); return (await import('./pack.js')).unpack(await r.arrayBuffer()) })).catch(e => { delete shapes[k]; throw e }) // a lost connection may try again
+}

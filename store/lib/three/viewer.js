@@ -72,7 +72,15 @@ export function createViewer(canvas) {
       ;[u.uPrint.value, u.uSwap.value] = keep; mesh.material.color.set(now); r.setPixelRatio(ratio); fit(); aim(); r.render(scene, cam)
       return url
     },
-    parts: () => ({ mesh, plant, floor, key, scene }), // used by scripts/shots
+    /* the pictures the shop tints: white plastic, only its shine, and the leaves of a planter */
+    shots() {
+      const was = lit; lit = false; lights(); const out = {}
+      key.intensity = 1.75; scene.environmentIntensity = .42; if (plant) plant.visible = false; out.shot = api.picture(640, 640, '#ffffff')
+      floor.visible = false; key.intensity = 2.1; scene.environmentIntensity = .8; out.shine = api.picture(640, 640, '#000000')
+      if (plant) { plant.visible = true; mesh.material.colorWrite = false; out.leaves = api.picture(640, 640); mesh.material.colorWrite = true }
+      floor.visible = true; lit = was; lights(); return out
+    },
+    shape: () => mesh?.geometry,
     destroy() {
       run.active = false; ro.disconnect(); io.disconnect(); if (u) gsap.killTweensOf([u.uPrint, u.uSwap])
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up)

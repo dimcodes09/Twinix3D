@@ -2,13 +2,13 @@
 import { useState } from 'react'
 import { Admin, Item } from '@/components/Admin'
 import { colour, lineColour } from '@/lib/colours'
-import { product } from '@/lib/products'
+import { anyProduct } from '@/lib/products'
 import { sales } from '@/lib/sample'
 type Job = { id: string; slug: string; colour: string; size: number; qty: number; lane: 0 | 1 | 2; done: number; fails: number }
 const first: Job[] = sales.filter(s => ['Confirmed', 'Printing', 'Packed'].includes(s.status)).map((s, i) => ({ id: s.id, slug: s.slug, colour: s.colour, size: s.size, qty: s.qty, lane: s.status === 'Packed' ? 2 : s.status === 'Printing' && i % 2 ? 1 : 0, done: 20 + (i * 37) % 70, fails: 0 }))
 export function Prints() {
   const [jobs, setJobs] = useState(first), set = (j: Job, o: Partial<Job>) => setJobs(jobs.map(x => x === j ? { ...x, ...o } : x))
-  const need = (j: Job) => { const p = product(j.slug)!, g = (p.sizes[j.size].mm / p.sizes[0].mm) ** 2 * j.qty; return { g: Math.round(p.grams * g), h: Math.round(p.hours * g) } }
+  const need = (j: Job) => { const p = anyProduct(j.slug)!, g = (p.sizes[j.size].mm / p.sizes[0].mm) ** 2 * j.qty; return { g: Math.round(p.grams * g), h: Math.round(p.hours * g) } }
   const wait = jobs.filter(j => j.lane === 0).sort((a, b) => a.colour.localeCompare(b.colour)), hours = wait.reduce((a, j) => a + need(j).h, 0)
   return (
     <Admin at="prints" title="Print queue">

@@ -1,15 +1,17 @@
 import { colour as find } from '@/lib/colours'
 import { base } from '@/lib/base'
 import type { Product } from '@/lib/products'
-/* A product picture in any filament: a white render tinted in the browser, with the plastic's shine laid on top. */
-export function Shot({ p, colour, hex, className = '', eager }: { p: Product; colour?: string; hex?: string; className?: string; eager?: boolean }) {
-  const c = hex ?? find(colour ?? p.colour).hex, at = `${base()}/shots/${p.slug}`, src = at + '.webp'
+/* A product picture in any filament: a white render tinted in the browser, with the plastic's shine laid on top.
+   Products without a 3D file show their first photo, which keeps the colour it was taken in. */
+export function Shot({ p, colour, hex, className = '', eager }: { p: Pick<Product, 'name' | 'what' | 'colour' | 'shot' | 'photos' | 'plant'>; colour?: string; hex?: string; className?: string; eager?: boolean }) {
+  const c = hex ?? find(colour ?? p.colour).hex, load = { loading: eager ? 'eager' : 'lazy', decoding: 'async', width: 640, height: 640 } as const, at = base() + p.shot, src = at + '.webp'
+  if (!p.shot) return <span className={'shot flat ' + className} role="img" aria-label={`${p.name}, ${p.what}`}>{p.photos[0] && <img src={base() + p.photos[0] + '.webp'} alt="" {...load} />}</span>
   return (
     <span className={'shot ' + className} role="img" aria-label={`${p.name}, ${p.what}, in ${hex ? 'your colour' : find(colour ?? p.colour).name}`}>
-      <img crossOrigin="anonymous" src={src} alt="" width={640} height={640} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      <img crossOrigin="anonymous" src={src} alt="" {...load} />
       <i style={{ backgroundColor: c, WebkitMaskImage: `url(${src})`, maskImage: `url(${src})` }} />
-      <img className="shine" src={at + '-shine.webp'} alt="" width={640} height={640} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-      {p.plant && <img className="leaves" src={at + '-leaves.webp'} alt="" width={640} height={640} loading={eager ? 'eager' : 'lazy'} />}
+      <img className="shine" src={at + '-shine.webp'} alt="" {...load} />
+      {p.plant && <img className="leaves" src={at + '-leaves.webp'} alt="" {...load} />}
     </span>
   )
 }

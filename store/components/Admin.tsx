@@ -8,7 +8,7 @@ import { L } from './L'
 import { useStaff } from './Staff'
 import { Shot } from './Shot'
 import { colour } from '@/lib/colours'
-import { product, themeOf, vars } from '@/lib/products'
+import { anyProduct, themeOf, vars, type Product } from '@/lib/products'
 
 const links: [string, string, number?][] = [['', 'Today'], ['orders', 'Orders', sales.filter(s => s.status === 'Confirmed').length], ['prints', 'Print queue', sales.filter(s => ["Confirmed", "Printing"].includes(s.status)).length], ['requests', 'Requests', requests.filter(r => r.status === 'New').length], ['products', 'Products'], ['stock', 'Stock'], ['accounts', 'Accounts'], ['offers', 'Offers'], ['customers', 'Customers'], ['settings', 'Settings']]
 export function Admin({ at, title, action, note, children }: { at: string; title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -21,8 +21,8 @@ export function Admin({ at, title, action, note, children }: { at: string; title
     </div>
   )
 }
-export const Status = ({ s }: { s: string }) => <span className={'tag ' + ({ Confirmed: 'warn', New: 'warn', Waiting: 'warn', Low: 'bad', Printing: 'go', Packed: 'go', Shipped: 'go', Quoted: 'go', Delivered: 'ok', Accepted: 'ok', Done: 'ok', Returned: 'bad', Failed: 'bad' } as Record<string, string>)[s]}>{s}</span>
-export function Item({ slug, colour: c, size = 0, qty = 1, sub }: { slug: string; colour: string; size?: number; qty?: number; sub?: string }) {
-  const p = product(slug)!
+export const Status = ({ s }: { s: string }) => <span className={'tag ' + ({ Confirmed: 'warn', New: 'warn', Waiting: 'warn', Low: 'bad', Hidden: 'warn', 'On sale': 'ok', 'Sold out': 'bad', Printing: 'go', Packed: 'go', Shipped: 'go', Quoted: 'go', Delivered: 'ok', Accepted: 'ok', Done: 'ok', Returned: 'bad', Failed: 'bad' } as Record<string, string>)[s]}>{s}</span>
+export function Item({ slug, colour: c, size = 0, qty = 1, sub, p: given }: { slug: string; p?: Product; colour: string; size?: number; qty?: number; sub?: string }) {
+  const p = given ?? anyProduct(slug)!
   return <span className="cellp" style={vars(themeOf(p, c))}><Shot p={p} colour={c} /><span style={{ color: 'var(--text)' }}><b>{qty > 1 ? `${qty} × ` : ''}{p.name}</b><small>{sub ?? `${colour(c).name}, ${p.sizes[size].name.toLowerCase()}`}</small></span></span>
 }
