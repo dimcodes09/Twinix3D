@@ -88,7 +88,7 @@ function Find({ at }: { at: string }) {
 }
 
 const heads = (r: RqView) => r.over ? ['This price has ended.', 'Its last day has passed. Ask for it again and we send you today\'s price.'] : r.status === 'new' ? r.turn === 'customer' ? ['We wrote back.', 'Read our message below and answer when you like.'] : r.quote || r.notesOf.length ? ['It is with us.', 'We have your message and write back with a price.'] : ['We have your request.', `We look at it and send your price to ${r.email}. You pay only if you like it.`]
-  : r.status === 'quoted' ? ['Your price is ready.', ''] : r.status === 'ordered' ? ['It is ordered.', 'Thank you. You can follow it on your order page.'] : r.status === 'declined' ? ['We cannot make this one.', 'The reason is below. If something can change, ask again.'] : ['You said no to this one.', 'That is fine. If you change your mind, ask again.']
+  : r.status === 'quoted' ? ['Your price is ready.', ''] : r.status === 'ordered' ? ['It is ordered.', 'Thank you. You can follow it on your order page.'] : r.status === 'declined' ? ['We cannot make this one.', 'If we wrote you why, it is below. If something can change, ask again.'] : ['You said no to this one.', 'That is fine. If you change your mind, ask again.']
 
 export function Request({ online, practice }: { online: boolean; practice: boolean }) {
   const { r, at, down, retry } = useRequest(), [open, setOpen] = useState(false), [news, setNews] = useState(''), [me, setMe] = useState<To | null>(null), go = useGo()

@@ -17,9 +17,10 @@ import { day } from '@/lib/sample'
 import { inr, settings } from '@/lib/settings'
 import { priceOf } from '@/lib/store'
 import { mailAgain, sendPrice, work } from './actions'
+import { timeOf } from '@/lib/when'
 
 export type Asked = RqView & { costs: Record<string, number>; orderNo: string | null; paying: boolean; emails: { id: number; kind: RqKind; status: 'waiting' | 'sent' | 'failed'; sent_at: string | null; problem: string }[] }
-const when = (t: string) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const when = (t: string) => timeOf(t, true)
 const state = (r: Asked) => r.turn === 'shop' ? 'To answer' : r.over ? 'Price ran out' : { new: 'Waiting for customer', quoted: 'Waiting for customer', ordered: 'Ordered', declined: 'We said no', withdrawn: 'They said no' }[r.status]
 const lost = (r: Asked) => r.emails.some(e => e.status === 'failed')
 const tabs: Record<string, [string, (r: Asked) => boolean]> = {

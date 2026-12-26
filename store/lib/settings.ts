@@ -16,4 +16,6 @@ export const onlyIn = (r: Pick<Rules, 'state' | 'gstin'>) => r.gstin ? '' : r.st
 export const isPreview = true // until step 10: nothing is sold or charged
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN')
 /* with paise, for invoices */
+/* ₹50, or ₹50.50 when there are paise */
+export const rupees = (n: number) => Math.round(n * 100) % 100 ? inr2(n) : inr(n)
 export const inr2 = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

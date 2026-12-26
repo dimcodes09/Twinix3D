@@ -1,0 +1,50 @@
+/* A pretend Shiprocket for this computer. It opens together with the practice bank (npm run bank) and answers the same requests as the real one. No parcel moves and nothing is charged.
+   Open http://localhost:5192 to play the courier: pick a parcel up, deliver it, or bring it back. */
+import { randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+const { SHIPROCKET_URL, SHIPROCKET_EMAIL: email, SHIPROCKET_PASSWORD: password, SHIPROCKET_HOOK_TOKEN: hook, SITE = 'http://localhost:5190' } = process.env
+const orders = new Map(), tokens = new Set(), next = {}, say = { 1: 'AWB Assigned', 3: 'Pickup Scheduled', 42: 'Picked Up', 18: 'In Transit', 17: 'Out For Delivery', 7: 'Delivered', 21: 'Undelivered', 9: 'RTO Initiated', 46: 'RTO In Transit', 10: 'RTO Delivered', 12: 'Lost', 8: 'Canceled', 13: 'Pickup Error' }
+let id = 71000000; const calls = { create: 0, assign: 0 }
+const now = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 19).replace('T', ' '), safe = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), all = () => [...orders.values()], find = awb => all().find(o => o.awb === awb)
+const couriers = [[43, 'Delhivery Surface', 54, 4], [142, 'Amazon Surface', 61, 3], [51, 'Xpressbees Surface', 49, 5], [1, 'Blue Dart', 98, 2]]
+async function move(o, code, place = 'Bhopal') {
+  const at = now(), last = o.steps.at(-1)?.date; o.code = code; o.steps.push({ date: last && last >= at ? new Date(+new Date(last.replace(' ', 'T') + 'Z') + 1000).toISOString().slice(0, 19).replace('T', ' ') : at, activity: say[code] ?? 'Scan', location: place, 'sr-status': String(code), 'sr-status-label': (say[code] ?? '').toUpperCase() })
+  await fetch(SITE + '/parcel/news', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': hook }, body: JSON.stringify({ awb: o.awb, shipment_status: say[code], shipment_status_id: code, current_timestamp: at, order_id: o.order_id, sr_order_id: o.id }) }).catch(() => {})
+}
+const page = () => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Practice courier</title><style>body{font:500 17px/1.5 system-ui;margin:0 auto;max-width:760px;padding:28px 18px;color:#16202e}li{list-style:none;border-top:2px solid #dfe4ec;padding:16px 0}ul{padding:0}button{font:600 16px system-ui;min-height:44px;margin:8px 6px 0 0;padding:8px 14px;border-radius:12px;border:2px solid #cfd6e0;background:#fff;cursor:pointer}i{font-style:normal;background:#fff3c2;border-radius:10px;padding:6px 12px}</style><h1>Practice courier</h1><p><i>Pretend parcels. Nothing moves and nothing is charged.</i></p><ul>${all().filter(o => o.awb).reverse().map(o => `<li><b>${safe(o.order_id)}</b> to ${safe(o.billing_city)}, ${safe(o.courier)} ${o.awb}<br>${say[o.code]}<br>${[42, 18, 17, 7, 21, 9, 10, 12].map(c => `<button onclick="fetch('/practice/move',{method:'POST',body:JSON.stringify({awb:'${o.awb}',code:${c}})}).then(()=>location.reload())">${say[c]}</button>`).join('')}</li>`).join('') || '<li>No parcels yet. Book one from a packed order in the admin.</li>'}</ul>`
+const label = o => `<!doctype html><meta charset="utf-8"><title>Label ${safe(o.awb)}</title><style>body{font:500 16px/1.4 system-ui;width:95mm;margin:8mm auto;border:2px solid #000;padding:6mm}b.big{font-size:30px;display:block}</style><p>PRACTICE LABEL, not for a real parcel</p><b class="big">${o.payment_method === 'COD' ? 'COD ₹' + o.sub_total : 'PREPAID'}</b><p><b>To ${safe(o.billing_customer_name)}</b><br>${safe(o.billing_address)}<br>${safe(o.billing_city)}, ${safe(o.billing_state)} ${safe(o.billing_pincode)}<br>${safe(o.billing_phone)}</p><b class="big">${o.awb}</b><p>${safe(o.courier)}, ${o.weight} kg, ${o.length} × ${o.breadth} × ${o.height} cm<br>Order ${safe(o.order_id)}</p>`
+createServer(async (q, a) => {
+  const out = (s, j, type = typeof j === 'string' ? 'text/html; charset=utf-8' : 'application/json') => { a.writeHead(s, { 'Content-Type': type }); a.end(typeof j === 'string' ? j : JSON.stringify(j)) }
+  try {
+    let raw = ''; for await (const c of q) raw += c
+    const b = raw ? JSON.parse(raw) : {}, { pathname: u, searchParams: s } = new URL(q.url, 'http://x'), v = u.replace('/v1/external', ''), how = k => { const x = next[k]; if (x) next[k] = ''; return x }
+    if (u === '/') return out(200, page())
+    if (u.startsWith('/label/')) { const o = find(u.slice(7)); return o ? out(200, label(o)) : out(404, 'No such label') }
+    if (u === '/practice/next') { Object.assign(next, b); return out(200, {}) } // for tests. assign: poor, silent (booked, but the answer gets lost) or no
+    if (u === '/practice/calls') return out(200, { ...calls, orders: all() })
+    if (u === '/practice/move') { const o = find(b.awb); if (!o) return out(404, {}); if (b.silent) { o.code = b.code; o.steps.push({ date: b.date ?? now(), activity: say[b.code], location: 'Bhopal' }) } else await move(o, b.code, b.place); return out(200, {}) }
+    if (v === '/auth/login') { if (b.email !== email || b.password !== password) return out(400, { message: 'Invalid email and password combination' }); const t = randomBytes(12).toString('hex'); tokens.add(t); return out(200, { token: t }) }
+    if (!tokens.has((q.headers.authorization ?? '').replace('Bearer ', ''))) return out(401, { message: 'Token has expired' })
+    if (v === '/settings/company/pickup') return out(200, { data: { shipping_address: [{ id: 1, pickup_location: 'Primary', pin_code: '462001', is_primary_location: 1 }] } })
+    if (v === '/courier/serviceability/') { const kg = Math.max(Number(s.get('weight')), s.get('length') * s.get('breadth') * s.get('height') / 5000), k = Math.ceil(kg * 2) / 2, cod = s.get('cod') === '1'; if (/9{3}$/.test(s.get('delivery_postcode'))) return out(404, { status: 404, message: 'No courier serviceable' }); return out(200, { status: 200, data: { available_courier_companies: couriers.map(([i, n, r, d]) => ({ courier_company_id: i, courier_name: n, rate: Math.round(r * (1 + (k - 0.5) * 0.8) + (cod ? 35 : 0)), estimated_delivery_days: String(d), cod: i === 1 ? 0 : 1, blocked: 0, rating: 4.2 })) } }) }
+    if (v === '/orders/create/adhoc') {
+      const miss = ['order_id', 'order_date', 'pickup_location', 'billing_customer_name', 'billing_last_name', 'billing_address', 'billing_city', 'billing_pincode', 'billing_state', 'billing_country', 'billing_email', 'billing_phone', 'shipping_is_billing', 'order_items', 'payment_method', 'sub_total', 'length', 'breadth', 'height', 'weight'].filter(k => b[k] === undefined); if (miss.length) return out(422, { message: 'Oops! Invalid Data.', errors: Object.fromEntries(miss.map(k => [k, [`The ${k} field is required.`]])) })
+      if (new Set(b.order_items.map(i => i.sku)).size !== b.order_items.length) return out(422, { message: 'Duplicate SKU' })
+      let o = all().find(o => o.order_id === b.order_id); if (!o) { calls.create++; o = { ...b, id: ++id, shipment: id + 1000, awb: null, courier: null, code: 0, steps: [] }; orders.set(o.id, o) }
+      return out(200, { order_id: o.id, shipment_id: o.shipment, status: 'NEW', status_code: 1, awb_code: o.awb })
+    }
+    const m = v.match(/^\/shipments\/(\d+)$/); if (m) { const o = all().find(o => o.shipment === Number(m[1])); return out(200, o ? { data: { id: o.shipment, order_id: o.id, awb: o.awb, courier: o.courier, status: o.code } } : {}) }
+    if (v === '/courier/assign/awb') {
+      const o = all().find(o => o.shipment === b.shipment_id), h = how('assign'); if (!o) return out(404, { message: 'Shipment not found' }); if (o.off) return out(400, { message: 'AWB can not be assigned as the order is canceled.' }); if (o.awb) return out(400, { message: `AWB is already assigned with awb - ${o.awb} and status - AWB Assigned` })
+      if (h === 'poor') return out(200, { status_code: 350, message: 'Please recharge your wallet.' }); if (h === 'no') return out(200, { awb_assign_status: 0, response: { data: { awb_assign_error: 'Pincode is not serviceable by this courier.' } } })
+      calls.assign++; o.awb = String(90000000000 + Math.floor(Math.random() * 9e9)); o.courier = couriers.find(c => c[0] === b.courier_id)?.[1] ?? 'Delhivery Surface'; o.code = 1
+      return h === 'silent' ? a.destroy() : out(200, { awb_assign_status: 1, response: { data: { awb_code: o.awb, courier_name: o.courier, courier_company_id: b.courier_id } } })
+    }
+    const of = () => all().find(o => o.shipment === b.shipment_id?.[0])
+    if (v === '/courier/generate/pickup') { const o = of(); if (!o?.awb) return out(400, { message: 'Awb not Assigned' }); if (o.code === 3) return out(400, { message: 'Already in Pickup Queue.' }); o.code = 3; return out(200, { pickup_status: 1, response: { pickup_scheduled_date: new Date(Date.now() + 864e5 + 5.5 * 36e5).toISOString().slice(0, 10) + ' 12:00:00' } }) }
+    if (v === '/courier/generate/label') { const o = of(); return o?.awb ? out(200, { label_created: 1, label_url: `${SHIPROCKET_URL}/label/${o.awb}` }) : out(200, { label_created: 0, message: 'Awb not Assigned' }) }
+    if (v === '/orders/cancel') { const o = orders.get(b.ids?.[0]); if (!o) return out(400, { message: 'Order Id does not exist' }); if ([42, 18, 17, 7, 9, 46, 10].includes(o.code)) return out(400, { message: 'Cannot cancel order when shipment status is ' + say[o.code] }); o.off = true; o.code = 8; return out(200, { message: 'Order cancelled successfully.', status_code: 200 }) }
+    const t = v.match(/^\/courier\/track\/awb\/(\w+)$/); if (t) { const o = find(t[1]); return out(200, { tracking_data: !o || !o.steps.length ? { track_status: 0, error: o?.off ? 'Ohh! AWB has been cancelled.' : 'Aahh! There is no activities found in our DB.' } : { track_status: 1, shipment_status: o.code, shipment_track: [{ awb_code: o.awb, current_status: say[o.code] }], shipment_track_activities: [...o.steps].reverse() } }) }
+    out(404, { message: 'Not found' })
+  } catch (e) { out(500, { message: String(e) }) }
+}).listen(Number(new URL(SHIPROCKET_URL).port), '127.0.0.1', () => console.log(`Practice courier is open at ${SHIPROCKET_URL}. No parcel moves here.`))

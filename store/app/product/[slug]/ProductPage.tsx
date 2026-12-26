@@ -17,12 +17,13 @@ import { firstPick, has3d, keep, products, readyQty, soldOut, themeOf, vars, wal
 import { inr, onlyIn, settings } from '@/lib/settings'
 import type { Rating } from '@/lib/server/reviews'
 import { add, most, priceOf, toggleWish, useStore } from '@/lib/store'
+import { monthOf } from '@/lib/when'
 
 const cm = (mm: number) => `${mm / 10} cm`
 function Reviews({ said }: { said: Rating }) {
   const [max, setMax] = useState(4)
   if (!said.many) return <div>No reviews yet. Only people who bought this can write one.</div>
-  return <div><ul className="reviews">{said.list.slice(0, max).map((r, i) => <li key={i}><p><Stars n={r.stars} /></p>{r.say && <p className="said">{r.say}</p>}<p className="soft">{r.name}, {new Date(r.at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}, in {colour(r.colour).name}</p>{r.reply && <p className="reply"><b>{settings.name}</b> {r.reply}</p>}</li>)}</ul>{said.list.length > max && <button type="button" className="link" onClick={() => setMax(max + 10)}>More reviews</button>}<p className="soft" style={{ marginTop: 14 }}>Only people whose order arrived can write one. We show good and bad ones.</p></div>
+  return <div><ul className="reviews">{said.list.slice(0, max).map((r, i) => <li key={i}><p><Stars n={r.stars} /></p>{r.say && <p className="said">{r.say}</p>}<p className="soft">{r.name}, {monthOf(r.at)}, in {colour(r.colour).name}</p>{r.reply && <p className="reply"><b>{settings.name}</b> {r.reply}</p>}</li>)}</ul>{said.list.length > max && <button type="button" className="link" onClick={() => setMax(max + 10)}>More reviews</button>}<p className="soft" style={{ marginTop: 14 }}>Only people whose order arrived can write one. We show good and bad ones.</p></div>
 }
 export function ProductPage({ p, said }: { p: Product; said: Rating }) {
   keep(p)

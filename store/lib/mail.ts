@@ -2,18 +2,18 @@
 import { colour } from './colours'
 import { courierName, own, tracking } from './courier'
 import { material } from './materials'
-import { lookOf, type OrderView, type Status } from './orders'
+import { lookOf, retKinds, type OrderView, type Status } from './orders'
 import { themeOf } from './products'
 import { lastDay, pieces, type RqView } from './requests'
-import { inr } from './settings'
+import { inr, rupees } from './settings'
 import type { Theme } from './theme'
 
-export type Kind = 'received' | 'confirmed' | 'shipped' | 'tracking' | 'delivered' | 'cancelled' | 'alert' | 'look'
-export type Shop = { name: string; legalName: string; address: string; email: string; test: boolean }
+export type Kind = 'received' | 'confirmed' | 'shipped' | 'tracking' | 'delivered' | 'cancelled' | 'refund' | 'back' | 'alert' | 'look' | 'quit' | 'wants'
+export type Shop = { name: string; legalName: string; address: string; state: string; email: string; test: boolean }
 export type Links = { order: string; invoice: string; admin: string }
-export const mailNames: Record<Kind, string> = { received: 'We have your order', confirmed: 'Order confirmed', shipped: 'On its way', tracking: 'New tracking number', delivered: 'Delivered', cancelled: 'Cancelled', alert: 'New order, to the owner', look: 'Look at this, to the owner' }
+export const mailNames: Record<Kind, string> = { received: 'We have your order', confirmed: 'Order confirmed', shipped: 'On its way', tracking: 'New tracking number', delivered: 'Delivered', cancelled: 'Cancelled', refund: 'Money back', back: 'About the return', alert: 'New order, to the owner', look: 'Look at this, to the owner', quit: 'Customer cancelled, to the owner', wants: 'Wants to return, to the owner' }
 /* is the letter still true? The same rule as private.fits in the database */
-export const fits = (k: Kind, s: Status) => k === 'alert' || k === 'look' || (k === 'received' ? s === 'new' : k === 'confirmed' ? ['confirmed', 'printing', 'packed'].includes(s) : k === 'tracking' ? s === 'shipped' : s === k)
+export const fits = (k: Kind, s: Status) => ['alert', 'look', 'quit', 'wants', 'refund', 'back'].includes(k) || (k === 'received' ? s === 'new' : k === 'confirmed' ? ['confirmed', 'printing', 'packed'].includes(s) : k === 'tracking' ? s === 'shipped' : s === k)
 export const safe = (s: unknown) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const line = (s: string) => s.replace(/[\r\n\t]+/g, ' ').trim()
 
@@ -22,6 +22,13 @@ export function letter(kind: Kind, o: OrderView, shop: Shop, to: Links, flags: s
   const cash = o.pay === 'cod' && !o.paid, find = tracking(o.courier, o.tracking), link = find?.url, hand = o.courier === own
   const days = o.days === 1 ? '1 day' : `about ${o.days} days`, by = hand || !o.courier ? '' : courierName(o.courier), number = o.tracking ? `${by}, number ${o.tracking}` : by
   const pay = cash ? `Keep ${inr(o.total)} ready for the delivery person.` : ''
+  const all = (o.back ?? []).reduce((n, b) => n + b.amount, 0), sum = rupees(all), last = o.back?.at(-1), money = last && { hand: last.hand, amount: o.back!.filter(b => b.at === last.at && b.hand === last.hand).reduce((n, b) => n + b.amount, 0) }, way = (o.back ?? []).reduce((n, b) => n + (b.hand ? 0 : b.amount), 0), more = !!money && all > money.amount, r = o.ret, fresh = tracking(r?.courier, r?.tracking), self = r?.courier === own
+  const home = [shop.legalName || shop.name, ...shop.address.split(/\s*\n\s*/), shop.state].filter(Boolean).map(line).join(', ')
+  const answer: [string, string, string[]] = !r || r.status === 'no' ? ['About your return', 'We cannot take it back.', [r?.reply ?? '']]
+    : r.status === 'yes' ? ['Your return', 'Yes, send it back.', [r.reply, `Pack it well and send it to ${home}. Write ${o.no} on the parcel.`, r.kind === 'mind' ? 'You pay for sending it back.' : 'We pay for sending it back, so write to us before you book a courier.', r.how === 'new' ? 'When it is here, we send you a new one.' : 'When it is here, we send your money back.']]
+    : r.how === 'refund' ? ['Your return', 'You get your money back.', [r.reply, r.back ? '' : 'You do not have to send anything back.', o.cash ? 'We pay it to your UPI ID. If you did not give us one, write to us with it.' : 'It goes back the way you paid. We write again when it is on its way.']]
+    : r.status === 'done' ? ['Your new piece is on the way', 'A new one is coming.', [self ? 'We bring it to you ourselves.' : `It is with ${courierName(r.courier ?? 'Other courier')}${r.tracking ? `, number ${r.tracking}` : ''}. It may take a day before it shows anything.`, 'You pay nothing for it.']]
+    : ['Your return', 'We make you a new one.', [r.reply, r.back ? '' : 'You do not have to send anything back.', 'We write again when it leaves us. You pay nothing for it.']]
   // subject, big words, sentences, button, second link
   const [subject, big, say, button, also]: [string, string, string[], [string, string], [string, string]?] = {
     received: [`We have your order ${o.no}`, 'We have your order.', [`Thank you, ${first}. We call or message you to confirm it before we print anything.`, `After that it leaves us in ${days}. ${cash ? `You pay ${inr(o.total)} on delivery.` : `Your payment of ${inr(o.total)} has arrived.`}`], ['See your order', to.order]],
@@ -29,14 +36,18 @@ export function letter(kind: Kind, o: OrderView, shop: Shop, to: Links, flags: s
     shipped: [`${what} ${o.lines.length > 1 ? 'are' : 'is'} on the way`, 'On its way to you.', [hand ? 'We bring it to you ourselves.' : number ? `It is with ${number}.` : 'It is with the courier.', ...(link ? [`${find!.fills ? '' : 'Paste the number on the courier’s page. '}It may take a day before it shows anything.`] : []), pay], link ? ['Track the parcel', link] : ['See your order', to.order], link ? ['See your order', to.order] : undefined],
     tracking: [hand ? `News about your order ${o.no}` : `New tracking number for ${o.no}`, hand ? 'We bring it ourselves.' : 'A new tracking number.', [hand ? 'We bring your order to you ourselves now.' : `Please use this one from now on: ${number || 'no number'}. If you got another number from us, it was not right. Sorry about that.`, pay], link ? ['Track the parcel', link] : ['See your order', to.order], link ? ['See your order', to.order] : undefined],
     delivered: [o.lines.some(l => !l.gone) ? `${o.no} is with you. How does it look?` : `${o.no} is with you`, 'It is with you.', [`We hope you like it, ${first}. If something is broken or wrong, send us a photo within 7 days and we put it right.`, ...(o.lines.some(l => !l.gone) ? ['Would you tell others how it turned out? Good or bad, both help.'] : [])], [o.lines.some(l => !l.gone) ? 'Write a review' : 'See your order', to.order]], // a review belongs to a piece in the shop, so a piece made from their own file has none
-    cancelled: [`Order ${o.no} is cancelled`, 'Your order is cancelled.', ['We will not make or send it, and you have nothing to pay.', shop.email ? 'Did you not ask for this? Reply to this email.' : 'Did you not ask for this? Tell us through the Help page of the shop.'], ['See your order', to.order]],
+    cancelled: [`Order ${o.no} is cancelled`, 'Your order is cancelled.', [way ? `We will not make or send it. Your ${rupees(way)} goes back the way you paid, and that takes 5 to 7 working days.` : all ? `We will not make or send it. We have paid your ${sum} back.` : o.paid ? `We will not make or send it. We are sending your ${inr(o.total)} back, and write again when it is on its way.` : 'We will not make or send it, and you have nothing to pay.', shop.email ? 'Did you not ask for this? Reply to this email.' : 'Did you not ask for this? Tell us through the Help page of the shop.'], ['See your order', to.order]],
+    refund: [`${money ? rupees(money.amount) : 'Your money'} on the way back to you`, 'Your money is on its way.', [money?.hand ? `We paid ${rupees(money.amount)} to your UPI or bank account, for order ${o.no}.` : `We sent ${money ? rupees(money.amount) : 'your money'} back the way you paid, for order ${o.no}. Banks need 5 to 7 working days for it.`, more ? `That makes ${sum} in all for this order.` : '', 'Not there after that? Write to us and we look into it.'], ['See your order', to.order]],
+    back: [`${answer[0]}, order ${o.no}`, answer[1], answer[2], r?.status === 'done' && fresh ? ['Track the parcel', fresh.url] : ['See your order', to.order], r?.status === 'done' && fresh ? ['See your order', to.order] : undefined],
+    quit: [`${o.no} was cancelled by the customer`, 'Do not make this one.', [`${line(o.name)} cancelled ${o.no} before printing started.`, o.back?.length ? `${sum} goes back by itself. You have nothing to do.` : o.paid ? 'The money could not go back by itself. Open the order to see why.' : 'Nothing was paid.'], ['Open it in the admin', to.admin]],
+    wants: [`${o.no}: the customer wants to return something`, 'A return to answer.', [`${line(o.name)} says about ${o.no}: ${r ? retKinds[r.kind].toLowerCase() : 'something is wrong'}.`, 'The photos and their words are in the admin.'], ['Open it in the admin', to.admin]],
     alert: [`New order ${o.no}, ${inr(o.total)}, ${o.pay === 'cod' ? 'cash on delivery' : 'paid'}`, `New order: ${inr(o.total)}`, [`${o.no} from ${line(o.name)}, ${line(o.place)}.`, o.pay === 'cod' ? 'Cash on delivery. Call or message the customer before you print.' : 'Paid online.'], ['Open it in the admin', to.admin]],
     look: [`Please look at order ${o.no}`, 'Something needs you.', [`${o.no} from ${line(o.name)}.`, ...flags], ['Open it in the admin', to.admin]],
   }[kind] as never
-  const words = say.filter(Boolean).map(line), staff = kind === 'alert' || kind === 'look', bills = !staff && o.invoice && kind !== 'cancelled' ? [`Invoice ${o.invoice}`, to.invoice] as const : null
+  const words = say.filter(Boolean).map(line), staff = ['alert', 'look', 'quit', 'wants'].includes(kind), bills = !staff && o.invoice && kind !== 'cancelled' && kind !== 'back' ? [o.credits?.length ? `Invoice ${o.invoice} and ${o.credits.length > 1 ? 'credit notes' : 'credit note'}` : `Invoice ${o.invoice}`, to.invoice] as const : null
   const items = o.lines.map(l => ({ n: `${l.qty.toLocaleString('en-IN')} × ${line(l.name)}`, d: `${colour(l.colour).name}, ${line(l.sizeName).toLowerCase()}, ${material(l.mat).name}`, p: inr(l.price * l.qty) }))
   const sums = [...(o.couponOff ? [[`Coupon ${o.coupon}`, '−' + inr(o.couponOff)]] : []), ...(o.prepaidOff ? [['Paying online', '−' + inr(o.prepaidOff)]] : []), ['Delivery', o.shipping ? inr(o.shipping) : 'Free'], [o.paid ? 'Paid' : kind === 'delivered' ? 'Total, cash on delivery' : 'To pay', inr(o.total)]]
-  const showSums = !['cancelled', 'tracking', 'look'].includes(kind)
+  const showSums = !['cancelled', 'tracking', 'look', 'refund', 'back', 'quit', 'wants'].includes(kind)
   const foot = staff ? [`Sent to the owner of ${shop.name}.`] : [`You get this because you ordered at ${shop.name}.${shop.email ? ' Questions? Just reply.' : ''}`, [shop.legalName, ...shop.address.split(/,?\s*\n\s*/)].filter(Boolean).map(line).join(', ')].filter(Boolean)
   return sheet({ t, shop, subject, big, words, button, head: `Order ${o.no}`, items, sums: showSums ? sums : [], links: [also, bills].filter(x => !!x), foot })
 }

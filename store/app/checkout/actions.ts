@@ -107,6 +107,6 @@ export async function findOrder(no: string, contact: string): Promise<{ error?: 
     if (!okEmail(c) && !okPhone(c)) return { error: 'Add the email or mobile number you ordered with.' }
     if (!await allow('find-ip', await visitor(), 30, 10) || !await allow('find', k, 12, 60)) return { error: SLOW }
     const o = await orderBy(k); if (!o || (o.email !== c && o.phone !== tidyPhone(c))) return { error: 'We cannot find an order with that number and that email or mobile.' }
-    return { order: view(o) }
+    return { order: { ...view(o), ret: null, mayCancel: false, mayReturn: false } } // a return holds what they wrote and what we answered: only for the order link
   } catch (e) { console.error('findOrder', e); return { error: DOWN } }
 }

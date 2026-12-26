@@ -1,5 +1,6 @@
 /* A custom or bulk request, as the customer's page and the admin show it. */
 import type { MatId } from './materials'
+import { dayOf } from './when'
 
 export type RqStatus = 'new' | 'quoted' | 'ordered' | 'declined' | 'withdrawn'
 export type RqFile = { id: string; name: string; kind: 'model' | 'photo' | 'look'; size: number; gone: boolean }
@@ -18,4 +19,4 @@ export const rqCalled = (r: Pick<RqView, 'status' | 'over'>) => r.over ? 'Price 
 export const pieces = (n: number) => `${n.toLocaleString('en-IN')} piece${n === 1 ? '' : 's'}`
 export const megs = (b: number) => b < 1e5 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
 /* the last day a price holds. It ends at midnight, so the day is the one before */
-export const lastDay = (ends: string) => new Date(+new Date(ends) - 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
+export const lastDay = (ends: string) => dayOf(new Date(+new Date(ends) - 1000))

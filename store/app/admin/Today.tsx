@@ -8,7 +8,7 @@ import { inr } from '@/lib/settings'
 export function Today() {
   const now = report('2026-12'), old = report('2026-11'), top = best('2026-12').slice(0, 5), { todo } = useStaff()
   const days = Array.from({ length: 25 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).map(d => ({ x: day(d), y: sales.filter(s => s.day === d).reduce((a, s) => a + moneyOf(s).paid, 0) }))
-  const jobs = [['requests#answer', todo.requests, `request${todo.requests === 1 ? '' : 's'} to answer`, '#ffb38a', '#451500'], ['orders#confirm', todo.confirm, 'to confirm', '#ffd84d', '#2b2100'], ['orders#make', todo.make, 'to make', '#a9c6ff', '#070f4a'], ['orders#send', todo.send, 'to send', '#a7e6b0', '#042d16'], ['reviews', todo.reviews, `review${todo.reviews === 1 ? '' : 's'} to check`, '#ffb5cf', '#4a0024']] as const
+  const jobs = [['requests#answer', todo.requests, `request${todo.requests === 1 ? '' : 's'} to answer`, '#ffb38a', '#451500'], ['orders#confirm', todo.confirm, 'to confirm', '#ffd84d', '#2b2100'], ['orders#make', todo.make, 'to make', '#a9c6ff', '#070f4a'], ['orders#send', todo.send, 'to send', '#a7e6b0', '#042d16'], ['orders#returns', todo.returns, `return${todo.returns === 1 ? '' : 's'} to handle`, '#d9c2ff', '#24064f'], ['reviews', todo.reviews, `review${todo.reviews === 1 ? '' : 's'} to check`, '#ffb5cf', '#4a0024']] as const
   return (
     <Admin at="" title="Today" note="What waits for you now" action={<L className="btn press" href="/admin/products/new">Add a product</L>}>
       <div className="todo">{jobs.map(([k, n, t, c, i]) => <L key={k} className="press" href={'/admin/' + k} style={{ '--c': c, '--i': i } as React.CSSProperties}><b className="num">{n ?? 0}</b>{t}</L>)}</div>

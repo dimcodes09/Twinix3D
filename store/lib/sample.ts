@@ -2,6 +2,7 @@
 import { colours } from './colours'
 import { starters } from './starters'
 import { settings } from './settings'
+import { dayOf } from './when'
 import type { OrderView } from './orders'
 
 export const TODAY = '2026-12-25'
@@ -63,4 +64,4 @@ export const demoOrders: OrderView[] = [
   demo('TX0991', '2026-12-08T12:05:00.000Z', 'delivered', 0, [['chand', 'doodh', 0]]),
 ]
 /* a day in India: an order made at 1 am is not from the day before */
-export const day = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T00:00:00+05:30').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+export const day = (iso: string) => dayOf(iso.length > 10 ? iso : iso + 'T00:00:00+05:30', true)

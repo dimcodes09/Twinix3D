@@ -35,7 +35,7 @@ export async function theirRequest<T = RqRow>(no: string, key?: string, what = R
 }
 /* the paid order a request became, as a link for the same person */
 export async function orderOf(no: string) {
-  const { data, error } = await office().from('orders').select('no').eq('asked', no).not('paid_at', 'is', null).order('paid_at').limit(1); if (error) throw error
+  const { data, error } = await office().from('orders').select('no').eq('asked', no).not('paid_at', 'is', null).neq('status', 'cancelled').order('paid_at').limit(1); if (error) throw error
   return data[0] && refOf(data[0].no, mailKey(data[0].no))
 }
 /* deletes files whose time is up. The database says which */

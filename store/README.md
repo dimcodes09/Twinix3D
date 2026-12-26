@@ -6,7 +6,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 |---|---|
 | `npm run db` | Starts the database. Do this first |
 | `npm run dev` | Starts the shop at http://localhost:5190 |
-| `npm run bank` | Opens the practice bank in a second Terminal window, so paying online works without Razorpay keys |
+| `npm run bank` | Opens the practice bank and the practice courier in a second Terminal window, so paying, refunds and parcels work without any account |
 | `npm run owner -- you@example.com` | Gives that email full admin access. Once per owner |
 | `npm run owner -- you@example.com --reset` | The same, and clears a lost authenticator |
 | `npm run db:stop` | Stops the database. Your data stays |
@@ -18,6 +18,8 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:delivery` | Follows orders from payment to delivery in Chrome, with every email. Same needs, with the practice bank closed. Not beside `test:requests`, because it changes the shop's state while it runs |
 | `npm run test:checkout` | Buys things in Chrome: paid, failed, closed, forged, forgotten. Same needs, with the practice bank closed |
 | `npm run test:requests` | Sends custom and bulk requests with good, wrong and large files, prices them and pays, in Chrome and at the database. Same needs, with the practice bank closed |
+| `npm run test:returns` | Refunds, credit notes, returns, the print queue, parcels and customers, straight at the database. Run it on its own |
+| `npm run test:parcels` | Cancels, refunds, prints, books parcels and sends things back in Chrome, also with answers that get lost. Same needs, with the practice bank closed |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
 
@@ -25,7 +27,7 @@ The admin is at http://localhost:5190/admin.
 
 ## Products
 
-Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it.
+Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it. A maker can download the files of prints that are waiting or running, and no others.
 
 The ten samples come with the database. `node scripts/models.mjs in.json out.bin [most triangles]` remakes their 3D files.
 
@@ -37,7 +39,7 @@ A price holds until midnight of its last day. Changing a price ends the old one 
 
 Their files are private, in the `requests` storage. Files that were never sent are deleted after 3 hours, and those of a request where nothing happened for 90 days, by the hourly timer below.
 
-If a customer pays for a price that is not the current one, for example because their payment took long, the order waits under "To confirm" and is marked "Look at this". Confirm it, or refund the payment in Razorpay.
+If a customer pays for a price that is not the current one, for example because their payment took long, the order waits under "To confirm" and is marked "Look at this". Confirm it, or cancel it, and the money goes back.
 
 Razorpay accounts have a highest amount for one payment. Check yours before you send a very large price.
 
@@ -53,11 +55,42 @@ To use Razorpay's own test mode instead:
 
 Keys that start with `rzp_live_` are refused until launch. Razorpay cannot reach this computer to say that money arrived. The shop then asks Razorpay itself when the customer returns, on the order page, and when you open Orders in the admin.
 
-Once the shop is online, add the webhook `https://your-site/pay/razorpay` in Razorpay for `payment.authorized`, `payment.captured` and `order.paid`, with the same secret as `RAZORPAY_WEBHOOK_SECRET`. Also let a timer send a POST to `/pay/check` every hour with the header `Authorization: Bearer <CRON_SECRET>`. It also deletes old files of requests.
+Once the shop is online, add the webhook `https://your-site/pay/razorpay` in Razorpay for `payment.authorized`, `payment.captured`, `order.paid`, `refund.created`, `refund.processed` and `refund.failed`, with the same secret as `RAZORPAY_WEBHOOK_SECRET`. Also let a timer send a POST to `/pay/check` every hour with the header `Authorization: Bearer <CRON_SECRET>`. It also follows refunds and parcels, and deletes old files.
 
 In Razorpay's payment capture settings, keep automatic capture on.
 
 Unpaid orders keep their pieces for 20 minutes. The database then puts them back by itself.
+
+## Cancelling, refunds and returns
+
+**Cancelling.** Customers cancel by themselves on their order page until printing starts. After that an owner can, until the parcel is sent. Paid money goes back through Razorpay at once, and pieces go back on the shelf. If the order came from a request, you can send a new price for it afterwards.
+
+**Refunds.** Open the order, then Money back. You can give back a part or all of it, never more than came in. Razorpay keeps its fee, and the bank needs 5 to 7 working days. If Razorpay says no, for example because your balance there is too low, the order is marked "Look at this", and you can try again. Refunds you make on Razorpay's own page are written down here too. Cash orders you pay back yourself, by UPI or bank, and then write down the payment number.
+
+**Credit notes.** When money has gone back for an order with an invoice, a credit note is made by itself, `CN/26-27/00001`, without gaps. While a refund is still with the bank there is none yet, because it can still fail. It cannot be changed or deleted, like the invoice.
+
+**Returns.** Customers ask on their order page within 7 days of delivery. Broken or wrong pieces need a photo. You answer with money back, a new piece, or no with a reason. A new piece goes into the print queue by itself if none is on the shelf. The UPI ID a cash customer gives you is deleted once the return is closed. If the piece never comes, or you paid the money back another way, close the return yourself in the order.
+
+## Print queue
+
+Every confirmed order that needs printing shows up by itself, by colour and by the day it is due. Press Start, then Done. If a print fails, write down how many grams went to waste. The order moves to printing with the first Start. Step 8 will take the grams off your filament.
+
+## Parcels
+
+On this computer a practice courier stands in for Shiprocket. `npm run bank` opens it together with the bank. At http://localhost:5192 you play the courier: pick a parcel up, deliver it, or bring it back.
+
+While the shop is a preview, parcels only work with the practice courier. For real parcels, at launch:
+
+1. Make a Shiprocket account, finish its KYC, add your pickup address and put money in its wallet.
+2. In Shiprocket, under Settings, API, make an API user with its own email and password. Set them as `SHIPROCKET_EMAIL` and `SHIPROCKET_PASSWORD` on the server, and delete `SHIPROCKET_URL`.
+3. Under Settings, API, Webhooks, add `https://your-site/parcel/news` and a long random text as the token. Set the same text as `SHIPROCKET_HOOK_TOKEN`.
+4. With more than one pickup address, set the name of the right one as `SHIPROCKET_PICKUP`.
+
+If Shiprocket's answer to a booking gets lost, the shop asks again before you cancel the order or send it another way, and once an hour after that. A parcel that was booked after all shows up in the order, where you can cancel it. If a new piece for a return is lost on the way, it goes back into the print queue by itself.
+
+Without Shiprocket everything still works: choose "Send it", pick the courier and type the number. The shop also prints an address label.
+
+Bringing a returned piece back from the customer is not booked by the shop. The customer sends it, or you book the pickup in Shiprocket.
 
 ## Invoices
 

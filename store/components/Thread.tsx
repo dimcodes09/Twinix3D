@@ -6,8 +6,9 @@ import { inr, settings } from '@/lib/settings'
 import { secret } from '@/lib/store'
 import { Icon } from './Icon'
 import { Picked } from './Picked'
+import { timeOf } from '@/lib/when'
 
-const when = (t: string) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const when = (t: string) => timeOf(t, true)
 /* what customer and shop wrote to each other. show: how this page draws a file, because each side may open it in its own way */
 export const Thread = ({ list, me, show }: { list: RqNote[]; me: 'customer' | 'shop'; show: (f: RqFile) => React.ReactNode }) => (
   <ol className="talk">{list.map(m => <li key={m.id} className={m.by === me ? 'mine' : ''}>
@@ -18,8 +19,8 @@ export const Thread = ({ list, me, show }: { list: RqNote[]; me: 'customer' | 's
   </li>)}</ol>
 )
 /* a file that is not a picture, or one that is gone */
-export const FileName = ({ f, onOpen, href }: { f: RqFile; onOpen?: () => void; href?: string }) => {
-  const inside = <><Icon name="file" /><span><b>{f.name}</b><small>{f.gone ? 'Deleted after its time' : megs(f.size)}</small></span></>
+export const FileName = ({ f, onOpen, href, plain }: { f: RqFile; onOpen?: () => void; href?: string; plain?: boolean }) => {
+  const inside = <><Icon name="file" /><span><b>{f.name}</b><small>{f.gone ? 'Deleted after its time' : plain ? 'Get the 3D file' : megs(f.size)}</small></span></>
   return f.gone ? <span className="filename">{inside}</span> : href ? <a className="filename press" href={href}>{inside}</a> : <button type="button" className="filename press" onClick={onOpen}>{inside}</button>
 }
 /* files that go with a message or a price. send() uploads what has not arrived yet, and gives back the ids and the secret they went under */
@@ -31,7 +32,7 @@ export function useFiles() {
     why: (x: unknown) => x instanceof Error && x.message.length < 200 && list.length ? x.message : 'We could not reach the shop. Check your internet and press the button again.',
   }
 }
-export const AddFile = ({ onFiles, children = 'Add a file' }: { onFiles: (f: File[]) => void; children?: React.ReactNode }) => <label className="btn line press addfile"><input type="file" className="vh" multiple accept=".stl,.3mf,.obj,image/png,image/jpeg,image/webp" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f) }} />{children}</label>
+export const AddFile = ({ onFiles, photos, children = 'Add a file' }: { onFiles: (f: File[]) => void; photos?: boolean; children?: React.ReactNode }) => <label className="btn line press addfile"><input type="file" className="vh" multiple accept={(photos ? '' : '.stl,.3mf,.obj,') + 'image/png,image/jpeg,image/webp'} onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f) }} />{children}</label>
 /* Writes one message, with files. onSend gives back what went wrong, or nothing. told: what we say when it is sent. While it goes out nothing can be changed, but the keyboard keeps its place */
 export function Write({ label, button, hint, told, onSend, children, line }: { label: string; button: string; hint?: string; told: string; onSend: (words: string, files: string[], key: string) => Promise<{ error?: string; files?: true }>; children?: React.ReactNode; line?: boolean }) {
   const [words, setWords] = useState(''), f = useFiles(), [busy, setBusy] = useState(''), [sent, setSent] = useState(false), lock = useRef(false)

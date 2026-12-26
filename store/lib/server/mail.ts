@@ -33,7 +33,7 @@ async function post(to: string, m: { subject: string; html: string; text: string
   if (r.status === 409 && e.name === 'invalid_idempotent_request') return first ? { problem: 'The email service mixed this up with another email. Send it again.', final: true } : { problem: '', final: true } // on a later try: it did go out before, only the answer got lost
   return { problem: `${r.status} ${e.name ?? ''}: ${e.message ?? ''}`.replaceAll(to, 'this address'), final: r.status === 400 || r.status === 422 } // a wrong key or an unproven domain can be put right, so those are tried again
 }
-const forStaff = ['alert', 'look', 'ask', 'question']
+const forStaff = ['alert', 'look', 'quit', 'wants', 'ask', 'question']
 async function write(j: Job) {
   const all = office(), rules = await shopRules(), shop = { ...rules, test: isPreview }
   if (j.request_id) {

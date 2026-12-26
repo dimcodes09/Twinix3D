@@ -5,9 +5,10 @@ import { L } from '@/components/L'
 import { Stars } from '@/components/Stars'
 import { anyProduct } from '@/lib/products'
 import { judge } from './actions'
+import { dayOf } from '@/lib/when'
 export type Review = { id: string; name: string; stars: number; say: string; colour: string; status: 'waiting' | 'shown' | 'hidden'; why: string; reply: string; created_at: string; updated_at: string; products: { slug: string; name: string } }
 const names = { waiting: 'To check', shown: 'In the shop', hidden: 'Hidden' }, whys = { abuse: 'Abusive or hateful', private: 'Shows private details', fake: 'Not about this product', other: 'Another legal reason' }
-const day = (t: string) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
+const day = (t: string) => dayOf(t)
 export function Reviews({ list }: { list: Review[] }) {
   const [tab, setTab] = useState<keyof typeof names>('waiting'), [done, setDone] = useState(''), line = useRef<HTMLParagraphElement>(null), show = list.filter(r => r.status === tab)
   return (

@@ -5,13 +5,14 @@ import { roles, type Role } from '@/lib/roles'
 import { states } from '@/lib/contact'
 import type { Rules } from '@/lib/settings'
 import { addPerson, changePerson, resetAuthenticator, saveBusiness, saveRules } from './actions'
+import { timeOf } from '@/lib/when'
 
 type Person = { user_id: string; email: string; role: Role; active: boolean }
 type Entry = { id: number; at: string; actor_email: string | null; action: string; target: string; detail: Record<string, [unknown, unknown]> }
 const net = () => 'We could not reach the shop. Check your internet and try again.'
 const words: Record<string, string> = { name: 'shop name', whatsapp: 'WhatsApp number', free_shipping_from: 'free delivery from', shipping: 'delivery charge', cod_limit: 'cash on delivery limit', prepaid_off: 'online discount', role: 'access', active: 'switched on', email: 'email', off: 'discount, %', min_order: 'lowest order', ends_on: 'last day', max_uses: 'uses in all', once_each: 'once per customer', legal_name: 'business name', address: 'address', state: 'state', gstin: 'GSTIN', hsn: 'HSN code', gst_rate: 'GST rate, %', status: 'stage', tracking: 'tracking number', courier: 'courier', review: 'review', reason: 'reason', reply: 'reply' }
 const show = (v: unknown) => v === true ? 'yes' : v === false ? 'no' : v === '' || v == null ? 'empty' : String(v)
-const when = (t: string) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const when = (t: string) => timeOf(t, true)
 
 export function Settings({ me, people, log, rules }: { me: string; people: Person[]; log: Entry[]; rules: Rules }) {
   return (
