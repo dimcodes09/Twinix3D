@@ -1,5 +1,6 @@
 /* npm run test:login   (needs "npm run db", then "npm run build" and "npm start")
    Goes through sign-in, account and admin in a real Chrome, like a customer, an owner and a staff member would. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
@@ -22,7 +23,7 @@ before(async () => {
 })
 after(async () => {
   await closeChrome()
-  const r = rulesBefore; sql(`update public.shop_settings set name='${r.name}', whatsapp='${r.whatsapp}', free_shipping_from=${r.free_shipping_from}, shipping=${r.shipping}, cod_limit=${r.cod_limit}, prepaid_off=${r.prepaid_off}; select private.put_back(id) from public.orders where email = '${mail('guest')}'; delete from public.orders where email = '${mail('guest')}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`)
+  const r = rulesBefore; unbook(sql, run); sql(`update public.shop_settings set name='${r.name}', whatsapp='${r.whatsapp}', free_shipping_from=${r.free_shipping_from}, shipping=${r.shipping}, cod_limit=${r.cod_limit}, prepaid_off=${r.prepaid_off}; select private.put_back(id) from public.orders where email = '${mail('guest')}'; delete from public.orders where email = '${mail('guest')}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`)
 })
 
 test('customer: signs up with a code, wrong codes are refused', async () => {
@@ -47,7 +48,7 @@ test('admin: a stranger learns nothing', async () => {
 test('admin: owner sets up the second step', async () => {
   await boss.go('/admin'); assert.equal(await boss.js('return location.pathname'), '/admin/login'); await boss.pic('4-admin-login'); await boss.type('input[type=email]', mail('boss')); await boss.click('Send me a code'); await boss.sees('If this email has access'); await boss.type('input.code', await codeFor(mail('boss')))
   await boss.sees('Set up your second step'); await boss.until('document.querySelector(".qr img")?.naturalWidth>0', 'QR code'); await boss.pic('5-setup'); await boss.go('/admin/accounts'); assert.equal(await boss.js('return location.pathname'), '/admin/login', 'got in without the second step'); await boss.until('document.querySelector(".secret")')
-  secret = await boss.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'); await boss.type('input.code', wrong(totp(secret))); await boss.sees('not right'); await boss.type('input.code', totp(secret)); await boss.until('location.pathname==="/admin"'); await boss.sees('December so far'); await boss.pic('6-today')
+  secret = await boss.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'); await boss.type('input.code', wrong(totp(secret))); await boss.sees('not right'); await boss.type('input.code', totp(secret)); await boss.until('location.pathname==="/admin"'); await boss.sees('so far'); await boss.pic('6-today')
   const k = (await boss.cookies()).filter(x => /^tx-/.test(x.name)); assert.ok(k.length && k.every(x => x.name.startsWith('tx-admin') && x.path === '/admin' && x.httpOnly && x.secure === live))
 })
 test('admin: a saved shop rule shows in the shop at once', async () => {

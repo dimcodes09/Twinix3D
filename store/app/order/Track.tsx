@@ -13,11 +13,11 @@ import { material } from '@/lib/materials'
 import { lookOf, refOf, stepOf, type OrderView } from '@/lib/orders'
 import { themeOf, vars } from '@/lib/products'
 import { okRq } from '@/lib/requests'
-import { day, stages } from '@/lib/sample'
+import { stages } from '@/lib/sample'
 import { inr } from '@/lib/settings'
 import { finish, useStore } from '@/lib/store'
 import { useOrder } from '@/lib/use-order'
-import { timeOf } from '@/lib/when'
+import { day, timeOf } from '@/lib/when'
 
 const say = ['We have your order. Printing starts soon.', 'Your piece is growing layer by layer.', 'Checked by hand and boxed.', 'With the courier. The tracking link comes here and by email.', 'It is with you.']
 const grown = [6, 58, 100, 100, 100], WAIT = 12, ids = ['confirmed', 'printing', 'packed', 'shipped', 'delivered']

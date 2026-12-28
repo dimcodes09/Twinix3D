@@ -1,5 +1,6 @@
 /* npm run test:invoices   (not at the same time as test:delivery or test:checkout: it changes the business details)
    What happens after an order, straight at the local database: stages, invoices and their tax, the email queue, reviews, and who may see what. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -37,14 +38,14 @@ before(async () => {
   anon = make(); [asha, owner, packer, maker] = await Promise.all([signedIn('asha'), signedIn('owner', 'owner'), signedIn('packer', 'packer'), signedIn('maker', 'maker')])
   rules = (await anon.from('shop_settings').select('*').single()).data; plain = await thing('InvPlain', 600); toy = await thing('InvToy', 333, { hsn: '9503', gst_rate: 5 }); lamp = await thing('InvLamp', 777, { hsn: '940520' })
 })
-after(() => { shop(was); sql(`set session_replication_role = replica; create temp table gone as select id from public.orders where email like '%-${run}@test.example';
+after(() => { shop(was); unbook(sql, run); sql(`set session_replication_role = replica; create temp table gone as select id from public.orders where email like '%-${run}@test.example';
   ${['credit_notes', 'refunds', 'print_jobs'].map(t => `delete from public.${t} where order_id in (select id from gone);`).join(' ')} delete from public.invoices where order_id in (select id from gone); delete from public.emails where order_id in (select id from gone); delete from public.order_steps where order_id in (select id from gone); delete from public.reviews where order_id in (select id from gone); delete from public.order_flags where order_id in (select id from gone); delete from public.payments where order_id in (select id from gone); delete from public.order_costs where order_id in (select id from gone); delete from public.order_items where order_id in (select id from gone); delete from public.orders where id in (select id from gone);
   delete from public.staff where email like '%-${run}@test.example'; delete from private.invoice_numbers where not exists (select 1 from public.invoices); set session_replication_role = origin; delete from public.products where what like '%${run}'; delete from auth.users where email like '%-${run}@test.example'`) })
 
 test('an order moves only along the allowed steps, and only for the right people', async () => {
   shop(UNREG); const stages = ['unpaid', 'expired', 'new', 'confirmed', 'printing', 'packed', 'shipped', 'delivered', 'returned', 'cancelled']
   const may = { new: ['confirmed', 'cancelled'], confirmed: ['printing', 'packed', 'cancelled'], printing: ['confirmed', 'packed', 'cancelled'], packed: ['shipped', 'cancelled'], shipped: ['packed', 'shipped', 'delivered', 'returned'], delivered: ['shipped'] }
-  const o = await order([[plain, 1]]), set = s => sql(`set session_replication_role = replica; delete from public.credit_notes where order_id = (select id from public.orders where no = '${o.no}'); delete from public.invoices where order_id = (select id from public.orders where no = '${o.no}'); update public.orders set status = '${s}', courier = 'DTDC', tracking = 'OLD1', pay = '${['unpaid', 'expired'].includes(s) ? 'online' : 'cod'}', hold_until = ${s === 'unpaid' ? "now() + interval '1 hour'" : 'null'} where no = '${o.no}'`), wrong = []
+  const o = await order([[plain, 1]]), set = s => sql(`set session_replication_role = replica; delete from public.credit_notes where order_id = (select id from public.orders where no = '${o.no}'); ${['invoices', 'packing_costs', 'piece_moves'].map(t => `delete from public.${t} where order_id = (select id from public.orders where no = '${o.no}');`).join(' ')} update public.orders set status = '${s}', courier = 'DTDC', tracking = 'OLD1', pay = '${['unpaid', 'expired'].includes(s) ? 'online' : 'cod'}', hold_until = ${s === 'unpaid' ? "now() + interval '1 hour'" : 'null'} where no = '${o.no}'`), wrong = []
   for (const from of stages) for (const to of [...stages, 'free', '']) { set(from); const r = await move(o.no, from, to, { courier: 'DTDC', tracking: 'NEW1' }), ok = !r.error; if (ok !== !!may[from]?.includes(to)) wrong.push(`${from} to ${to}: ${ok ? 'went' : r.error.message}`) }
   assert.deepEqual(wrong, []); set('confirmed')
   for (const db of [anon, asha, maker]) assert.match((await move(o.no, 'confirmed', 'printing', {}, db)).error.message, /not_allowed|permission denied/)

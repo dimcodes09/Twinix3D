@@ -7,18 +7,19 @@ import { Picked } from '@/components/Picked'
 import { Shot } from '@/components/Shot'
 import { AddFile, FileName, Thread, useFiles, Write } from '@/components/Thread'
 import { Viewer, type ViewerApi } from '@/components/Viewer'
+import type { Rates } from '@/lib/books'
 import { colour, colours, families } from '@/lib/colours'
+import { costOf } from '@/lib/draft'
 import { rqMailNames, type RqKind } from '@/lib/mail'
-import { material, materials } from '@/lib/materials'
+import { material, materials, type MatId } from '@/lib/materials'
 import { lookOf } from '@/lib/orders'
 import { product, themeOf, vars } from '@/lib/products'
 import { lastDay, pieces, type RqFile, type RqStatus, type RqView } from '@/lib/requests'
-import { day } from '@/lib/sample'
 import { inr, settings } from '@/lib/settings'
 import { priceOf } from '@/lib/store'
 import { health } from '../photos/Photos'
 import { mailAgain, sendPrice, work } from './actions'
-import { timeOf } from '@/lib/when'
+import { day, timeOf } from '@/lib/when'
 
 export type Asked = RqView & { costs: Record<string, number>; orderNo: string | null; paying: boolean; emails: { id: number; kind: RqKind; status: 'waiting' | 'sent' | 'failed'; sent_at: string | null; problem: string }[]; solid: { id: string; tall: number; tris: number; parts: number; holes: number; gone_at: string | null } | null }
 const when = (t: string) => timeOf(t, true)
@@ -31,13 +32,13 @@ const NET = 'We could not reach the shop. Check your internet and try again.', a
 const seen = (r: Asked) => Math.max(0, ...r.notesOf.map(m => m.id)) // the last message on this screen
 const pic = (r: Asked) => r.files.find(f => f.kind === 'look' && !f.gone) ?? r.files.find(f => f.kind === 'photo' && !f.gone)
 
-export function Requests({ list, start, more, mailOn }: { list: Asked[]; start: string; more: boolean; mailOn: boolean }) {
+export function Requests({ list, rates, start, more, mailOn }: { list: Asked[]; rates: Rates; start: string; more: boolean; mailOn: boolean }) {
   const [tab, setTab] = useState('all'), [q, setQ] = useState(start), [open, setOpen] = useState(''), [max, setMax] = useState(30), router = useRouter()
   useEffect(() => { const f = () => { const h = location.hash.slice(1); setOpen(/^RQ\d+$/.test(h) ? h : ''); if (h in tabs) setTab(h); if (/^RQ/.test(h)) scrollTo({ top: 0, behavior: 'instant' }) }, g = () => { f(); router.refresh() }; f(); addEventListener('hashchange', g); return () => removeEventListener('hashchange', g) }, [router]) // every step in and out of a request shows it as it is now
   const k = q.trim().toLowerCase(), found = list.filter(r => !k || `${r.no} ${r.title} ${r.name} ${r.company} ${r.phone} ${r.email} ${r.orderNo ?? ''}`.toLowerCase().includes(k)), show = found.filter(tabs[tab][1]), r = list.find(x => x.no === open)
   // something may have come in while the owner was in another tab
   useEffect(() => { let last = Date.now(); const f = () => { if (!document.hidden && Date.now() - last > 20_000) { last = Date.now(); router.refresh() } }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [router])
-  if (r) return <One key={r.no} r={r} back={tab === 'all' ? '' : tab} mailOn={mailOn} />
+  if (r) return <One rates={rates} key={r.no} r={r} back={tab === 'all' ? '' : tab} mailOn={mailOn} />
   return (
     <Admin at="requests" title="Requests" note="Your answer goes to the customer by email, with a link to accept and pay." action={<input type="search" aria-label="Search requests" placeholder="Number, name or phone" value={q} onChange={e => { setQ(e.target.value); setMax(30) }} style={{ width: 260 }} />}>
       {!mailOn && <p className="note">Emails are not switched on yet, so they wait. The README says which keys are missing.</p>}
@@ -59,7 +60,7 @@ function Solid({ from, file, hex, name }: { from: string; file: string; hex: str
   }
   return <><Viewer label={`${name}. Drag to turn it.`} onReady={show} onFail={() => setSay('This device cannot show 3D. Save the file instead.')} /><p className="solid" role="status">{say}</p></>
 }
-function One({ r, back, mailOn }: { r: Asked; back: string; mailOn: boolean }) {
+function One({ r, rates, back, mailOn }: { r: Asked; rates: Rates; back: string; mailOn: boolean }) {
   const [solid, setSolid] = useState(false), [form, setForm] = useState(false), [no, setNo] = useState(false), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(''), router = useRouter(), timer = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
   const soon = (say: string) => { setDone(say); setErr(''); clearTimeout(timer.current); timer.current = window.setTimeout(() => { router.refresh(); timer.current = window.setTimeout(() => setDone(''), 3500) }, 2500) } // by then the email has gone out
@@ -83,7 +84,7 @@ function One({ r, back, mailOn }: { r: Asked; back: string; mailOn: boolean }) {
         <div className="stack" style={{ gap: 26 }}>
           <div className="card"><p><Status s={state(r)} />{lost(r) && <> <Status s="Email failed" /></>}</p><p><b>{r.name}</b>{r.company && <><br />{r.company}</>}{r.gstin && <><br />GSTIN {r.gstin}</>}</p><p><a className="link" href={`tel:+91${r.phone}`}>{r.phone}</a>, <a className="link" target="_blank" rel="noreferrer" href={`https://wa.me/91${r.phone}?text=${encodeURIComponent(hello)}`}>WhatsApp</a><br /><a className="link" href={`mailto:${r.email}`} style={{ overflowWrap: 'anywhere' }}>{r.email}</a></p>{r.orderNo && <p>Paid. It is now order <L className="link" href={'/admin/orders?q=' + r.orderNo}>{r.orderNo}</L>.</p>}</div>
           {!ended && r.status !== 'withdrawn' && (r.status === 'declined' && !form ? <div><button type="button" className="btn line press" onClick={() => setForm(true)}>Send a price after all</button></div> : q && !form ? <div className="card"><h2>Your price</h2><p className="price">{inr(q.total)}</p><p>{pieces(q.qty)} at {inr(q.each)}, delivery {q.shipping ? inr(q.shipping) : 'free'}. {r.over ? <b>It ended on {lastDay(q.ends)}.</b> : <>Holds until {lastDay(q.ends)}.</>}</p>{r.costs[q.id] !== undefined && <p className="soft">Making costs you {inr(r.costs[q.id])} each.</p>}{r.paying && <p className="note">The customer is paying right now.</p>}<div><button type="button" className="btn press" onClick={() => setForm(true)}>{r.over ? 'Send a new price' : 'Change the price'}</button></div></div>
-            : <Quote key={q?.id} r={r} last={q ?? history[0]} cost={history[0] && r.costs[history[0].id]} onSent={() => { setForm(false); soon('Price sent. The customer gets an email with a link to pay.') }} onBack={form ? () => setForm(false) : undefined} />)}
+            : <Quote key={q?.id} r={r} rates={rates} last={q ?? history[0]} cost={history[0] && r.costs[history[0].id]} onSent={() => { setForm(false); soon('Price sent. The customer gets an email with a link to pay.') }} onBack={form ? () => setForm(false) : undefined} />)}
           {(r.status === 'new' || r.status === 'quoted') && !form && (no ? <form className="card" onSubmit={async e => { e.preventDefault(); if (await run(() => work(r.no, r.status, seen(r), 'decline', why), 'Closed. The customer gets an email with your reason.')) setNo(false) }}><h2>Say no</h2><label className="f">Why can you not make it?<textarea value={why} maxLength={1000} onChange={e => { setWhy(e.target.value); setErr('') }} placeholder="Too large for our printer. In two parts it would work." /></label>{err && <p className="err" role="alert">{err}</p>}<div className="acts"><button className="btn danger press" disabled={busy}>Send and close</button><button type="button" className="link" onClick={() => { setNo(false); setErr('') }}>Back</button></div></form> : <div><button type="button" className="link" onClick={() => { setNo(true); setErr('') }}>We cannot make this</button></div>)}
           {history.length > (q ? 1 : 0) && <details><summary>All prices you sent <span className="soft num">{history.length}</span></summary><ul className="log">{history.map(x => <li key={x.id}><span>{inr(x.total)} for {pieces(x.qty)}</span><span className="soft">{x.status === 'open' ? r.over ? 'ended' : 'now' : x.status === 'accepted' ? 'paid' : x.status === 'withdrawn' ? 'closed' : 'replaced'}</span></li>)}</ul></details>}
           {r.emails.length > 0 && <details open={lost(r)}><summary>Emails <span className="soft num">{r.emails.length}</span></summary><ul className="log">{[...r.emails].sort((a, b) => a.id - b.id).map(m => <li key={m.id}><span>{rqMailNames[m.kind]}{m.problem && <small className={m.status === 'failed' ? 'err' : 'soft'}>{m.problem}</small>}</span><span className="soft">{m.status === 'sent' ? when(m.sent_at!) : m.status === 'failed' ? 'Did not go out' : m.problem ? 'Trying again soon' : 'Going out'}{m.status !== 'waiting' && <> <button type="button" className="link" disabled={busy} onClick={() => run(() => mailAgain(m.id), 'That email goes out again, if it is still true.')}>Send again</button></>}</span></li>)}</ul></details>}
@@ -96,12 +97,12 @@ function One({ r, back, mailOn }: { r: Asked; back: string; mailOn: boolean }) {
 const free = (sum: number) => sum >= settings.freeShippingFrom ? 0 : settings.shipping // the shop's own rule for delivery
 const digits = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n)
 /* last: the price before this one, to start from */
-function Quote({ r, last, cost: had, onSent, onBack }: { r: Asked; last?: NonNullable<RqView['quote']>; cost?: number; onSent: () => void; onBack?: () => void }) {
+function Quote({ r, rates, last, cost: had, onSent, onBack }: { r: Asked; rates: Rates; last?: NonNullable<RqView['quote']>; cost?: number; onSent: () => void; onBack?: () => void }) {
   const p = product(r.slug), size = p?.sizes.findIndex(s => s.name === r.size) ?? -1, shop = p && size >= 0 ? priceOf(p, { size, mat: r.mat }) : 0, off = (n: number) => [...settings.bulk].reverse().find(b => n >= b.from)?.off ?? 0
   const [v, setV] = useState({ title: last?.title ?? r.title, size: last?.size ?? r.size, colour: last?.colour ?? r.colour, mat: last?.mat ?? (r.mat === 'help' ? 'pla' : r.mat), qty: String(last?.qty ?? r.qty), each: last ? String(last.each) : '', ship: last && last.shipping !== free(last.qty * last.each) ? String(last.shipping) : '', // empty: worked out again from the new price
     days: String(last?.days ?? 5), hold: '7', say: '', cost: had === undefined ? '' : String(had) })
   const set = (k: keyof typeof v, x: string) => setV(o => ({ ...o, [k]: x })), f = useFiles(), [busy, setBusy] = useState(''), lock = useRef(false)
-  const qty = +v.qty || 0, each = +v.each || 0, ship = v.ship === '' ? free(qty * each) : +v.ship, total = qty * each + ship, guess = shop ? Math.round(shop * (1 - off(qty) / 100)) : 0, about = r.grams ? Math.round(r.grams * 1.1 + r.grams / 15 * 6) : 0
+  const qty = +v.qty || 0, each = +v.each || 0, ship = v.ship === '' ? free(qty * each) : +v.ship, total = qty * each + ship, guess = shop ? Math.round(shop * (1 - off(qty) / 100)) : 0, about = r.grams ? costOf({ grams: r.grams, hours: r.grams / 15 }, rates, v.mat as MatId) : 0
   const net = settings.gstin ? each / (1 + settings.gstRate / 100) : each, keep = v.cost !== '' && each ? Math.round((net - +v.cost) * qty) : null
   async function send(e: React.FormEvent) {
     e.preventDefault(); if (lock.current) return; lock.current = true; f.setSay(''); setBusy('Sending')

@@ -19,5 +19,5 @@ export async function POST(req: Request) {
     if (data) await settle(String(p.order_id)); return say(200, data ? 'Collected' : 'Not our order')
   } catch (x) { console.error('webhook', x); return say(500, 'Please send it again') }
   if (!['payment.captured', 'order.paid'].includes(e?.event) || p?.status !== 'captured' || p.currency !== 'INR' || !p.order_id || !Number.isInteger(p.amount)) return say(200, 'Nothing to do')
-  try { return say(200, await record({ id: String(p.id), order_id: String(p.order_id), amount: p.amount, method: String(p.method ?? '') }) ?? 'Not our order') } catch (x) { console.error('webhook', x); return say(500, 'Please send it again') }
+  try { return say(200, await record({ id: String(p.id), order_id: String(p.order_id), amount: p.amount, method: String(p.method ?? ''), fee: p.fee }) ?? 'Not our order') } catch (x) { console.error('webhook', x); return say(500, 'Please send it again') }
 }

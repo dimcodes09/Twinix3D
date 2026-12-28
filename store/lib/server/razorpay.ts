@@ -23,7 +23,7 @@ async function ask<T>(path: string, body?: object, headers?: Record<string, stri
   if (!r.ok) { const t = (await r.text()).slice(0, 600); let why = t.slice(0, 300); try { why = String(JSON.parse(t).error.description) } catch { /* not JSON */ } throw new Refused(r.status, why, path.replace(/\w{10,}/g, '…')) }
   return r.json()
 }
-export type Payment = { id: string; order_id: string; amount: number; currency: string; status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed'; method: string }
+export type Payment = { id: string; order_id: string; amount: number; currency: string; status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed'; method: string; fee?: number | null }
 /* Razorpay refuses a reference it has seen, so every try gets its own */
 export const newOrder = (no: string, rupees: number) => ask<{ id: string }>('/orders', { amount: rupees * 100, currency: 'INR', receipt: `${no}-${Date.now().toString(36)}` })
 export const paymentsOf = async (order: string) => (await ask<{ items: Payment[] }>(`/orders/${order}/payments`)).items

@@ -49,8 +49,10 @@ export const bill = ({ orders: { no, pay }, ...b }: Omit<Bill, 'order' | 'paid'>
 export const CREDIT = 'no, bill:invoice_no, at:issued_at, interstate:igst, taxable, cgst, sgst, igst, total, lines'
 export const credit = (c: Omit<Credit, 'interstate'> & { interstate: number }): Credit => ({ ...c, interstate: c.interstate > 0 })
 /* writes a payment down. The database decides what it means, and the same payment twice changes nothing. */
-export async function record(p: { id: string; order_id: string; amount: number; method: string }) {
+export async function record(p: { id: string; order_id: string; amount: number; method: string; fee?: unknown }) {
   const { data, error } = await office().rpc('record_payment', { p_rz_order: p.order_id, p_payment: p.id, p_amount: p.amount, p_method: p.method }); if (error) throw error
+  // what Razorpay kept, for the accounts. Until it says so, the accounts use the owner's rate, so a missing fee stops nothing
+  if (data && Number.isInteger(p.fee)) { const r = await office().rpc('payment_fee', { p_payment: p.id, p_fee: p.fee }); if (r.error) console.error('payment_fee', r.error) }
   after(async () => (await import('./mail')).mailSoon())
   return data as Status | null
 }

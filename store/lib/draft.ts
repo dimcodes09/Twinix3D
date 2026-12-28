@@ -1,5 +1,6 @@
 import { colours } from './colours'
-import { materials } from './materials'
+import type { Rates } from './books'
+import { materials, type MatId } from './materials'
 import type { Product, Ready } from './products'
 /* What the product editor sends to the server. Checked with the same rules on both sides; the database checks once more. */
 export type Draft = Omit<Product, 'slug' | 'ready' | 'form'> & { live: boolean; cost: number | null; hsn: string | null; gst: number | null; original: string | null; originalName: string | null; ready: Ready[] | null; seen: string | null }
@@ -33,4 +34,5 @@ export function problem(d: Draft): string {
   if (d.live && !d.shot && !d.photos.length) return 'Add a 3D file or a photo before you put it in the shop.'
   return ''
 }
-export const costOf = (p: { grams: number; hours: number; cost?: number | null }) => p.cost ?? Math.round(p.grams * 1.1 + p.hours * 6) // sample rates until Accounts holds the real ones
+/* the same sum as private.making_cost() in the database, which counts with the exact colour. This one is for showing about how much */
+export const costOf = (p: { grams: number; hours: number; cost?: number | null }, r: Rates, mat: MatId = 'pla') => p.cost ?? Math.round(p.grams * r[mat] + p.hours * r.hour)

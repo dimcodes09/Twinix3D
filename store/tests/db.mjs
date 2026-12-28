@@ -1,4 +1,5 @@
 /* What the tests of the local database share: people with a role, products, orders, and cleaning up after. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
@@ -29,7 +30,7 @@ export const payFor = async (o, rupees = o.total) => { const id = rzId('pay'); i
 export const now = o => sql(`select status from public.orders where no = '${o.no}'`), many = (t, o) => json(`select x.* from public.${t} x join public.orders o on o.id = x.order_id where o.no = '${o.no}' order by x.${t === 'credit_notes' ? 'no' : ['refunds', 'returns', 'parcels'].includes(t) ? 'created_at' : 'id'}`)
 export const move = (db, o, to, x = {}) => db.rpc('move_order', { p_no: o.no, p_from: x.from ?? now(o), p_to: to, p_courier: x.courier ?? null, p_tracking: x.tracking ?? null, p_shelf: x.shelf ?? false })
 export const path = async (db, o, ...to) => { for (const t of to) good(await move(db, o, t, t === 'shipped' ? { courier: 'Delhivery', tracking: 'AB12345' } : {})); return o }
-export const clean = () => sql(`set session_replication_role = replica; create temp table gone as select id from public.orders where email like '%-${run}@test.example';
+export const clean = () => unbook(sql, run) + sql(`set session_replication_role = replica; create temp table gone as select id from public.orders where email like '%-${run}@test.example';
   delete from public.print_fails where job_id in (select id from public.print_jobs where order_id in (select id from gone)); delete from public.return_upi where return_id in (select id from public.returns where order_id in (select id from gone)); update public.quote_files set return_id = null where return_id in (select id from public.returns where order_id in (select id from gone));
   ${['credit_notes', 'refunds', 'print_jobs', 'parcels', 'returns', 'invoices', 'emails', 'order_steps', 'reviews', 'order_flags', 'payments', 'order_costs', 'order_items'].map(t => `delete from public.${t} where order_id in (select id from gone);`).join(' ')} delete from public.orders where id in (select id from gone);
   delete from public.quote_files where visitor = 'test-${run}'; delete from public.printers where name like '%${run}'; delete from public.staff where email like '%-${run}@test.example'; delete from private.invoice_numbers where not exists (select 1 from public.invoices); set session_replication_role = origin; delete from public.products where what like '%${run}'; delete from auth.users where email like '%-${run}@test.example'`)

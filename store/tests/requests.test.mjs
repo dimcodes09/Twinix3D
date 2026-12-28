@@ -1,5 +1,6 @@
 /* npm run test:requests   (needs "npm run db", then "npm run build" and "npm start", with the practice bank closed: this test runs its own)
    Custom and bulk requests in a real Chrome and straight at the database: good, wrong and large files, prices that ran out or were replaced, paying once and only once, and strangers. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -46,7 +47,7 @@ before(async () => {
 after(async () => {
   await closeChrome(); bank?.kill(); rmSync(dir, { recursive: true, force: true })
   const ids = json(`select f.id from public.quote_files f left join public.quote_requests r on r.id = f.request_id where r.email like '%-${run}@test.example' or r.id is null`).map(f => 'r/' + f.id); for (let i = 0; i < ids.length; i += 100) await all.storage.from('requests').remove(ids.slice(i, i + 100))
-  sql(`delete from public.refunds where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = replica; delete from public.invoices where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = origin; delete from public.orders where email like '%-${run}@test.example'; delete from public.quote_requests where email like '%-${run}@test.example'; delete from public.quote_files where request_id is null; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`); quiet()
+  unbook(sql, run); sql(`delete from public.refunds where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = replica; delete from public.invoices where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = origin; delete from public.orders where email like '%-${run}@test.example'; delete from public.quote_requests where email like '%-${run}@test.example'; delete from public.quote_files where request_id is null; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`); quiet()
 })
 
 test('every kind of file we promise is taken', async () => {

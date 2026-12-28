@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { Admin, Status } from '@/components/Admin'
 import { L, useGo } from '@/components/L'
 import { called, type Status as S } from '@/lib/orders'
-import { day } from '@/lib/sample'
+import { day } from '@/lib/when'
 import { inr } from '@/lib/settings'
 import { openCustomer } from './actions'
 /* spent: paise, after refunds */

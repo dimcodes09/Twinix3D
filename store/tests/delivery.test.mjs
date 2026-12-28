@@ -1,5 +1,6 @@
 /* npm run test:delivery   (needs "npm run db", then "npm run build" and "npm start", with the practice bank closed: this test runs its own)
    Follows orders from payment to delivery in a real Chrome: every stage, every email as it lands in the inbox, tracking, invoice, review. Also with an email service that fails. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -34,7 +35,7 @@ before(async () => {
 after(async () => {
   await shopIs({ legalName: was.legal_name, address: was.address, state: was.state, email: was.email, gstin: was.gstin }).then(() => boss.sees('New invoices use this.')).catch(() => {}) // through the page, so the running shop forgets the test business too
   await closeChrome(); bank?.kill(); const q = v => typeof v === 'number' ? v : `'${v.replaceAll("'", "''")}'`
-  sql(`set session_replication_role = replica; update public.shop_settings set ${Object.entries(was).map(([k, v]) => `${k} = ${q(v)}`).join(', ')}; create temp table gone as select id from public.orders where email like '%-${run}@test.example'; ${['invoices', 'emails', 'order_steps', 'reviews', 'order_flags', 'payments', 'order_costs', 'order_items'].map(t => `delete from public.${t} where order_id in (select id from gone);`).join(' ')} delete from public.orders where id in (select id from gone); delete from private.invoice_numbers where not exists (select 1 from public.invoices); delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from public.products where what = '${what}'; delete from auth.users where email like '%-${run}@test.example'`)
+  unbook(sql, run); sql(`set session_replication_role = replica; update public.shop_settings set ${Object.entries(was).map(([k, v]) => `${k} = ${q(v)}`).join(', ')}; create temp table gone as select id from public.orders where email like '%-${run}@test.example'; ${['invoices', 'emails', 'order_steps', 'reviews', 'order_flags', 'payments', 'order_costs', 'order_items'].map(t => `delete from public.${t} where order_id in (select id from gone);`).join(' ')} delete from public.orders where id in (select id from gone); delete from private.invoice_numbers where not exists (select 1 from public.invoices); delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from public.products where what = '${what}'; delete from auth.users where email like '%-${run}@test.example'`)
 })
 
 /* the customer switches to another app for a while and comes back */
@@ -45,7 +46,7 @@ test('the owner fills in the business. A wrong GSTIN is caught', async () => {
 })
 let first
 test('paid online: customer and owner get their emails, once', async () => {
-  first = await buy(p, [slug, toy]); const m = await letter(email, `Order ${first.no} is confirmed`); assert.match(m.text, /Thank you, Meera\. We have your payment of ₹950\./, 'by hand: 1000 less 5%, and delivery is free from 999'); assert.match(m.html, /Paid<\/td><td[^>]*>₹950/); assert.equal(m.reply[0].Address, mail('hello')); assert.doesNotMatch(m.text + m.html, /12 Sample Road|6\d{9}/, 'an address or phone in an email')
+  first = await buy(p, [slug, toy]); const m = await letter(email, `Order ${first.no} is confirmed`); assert.match(m.text, /Thank you, Meera\. We have your payment of ₹950\./, 'by hand: 1000 less 5%, and delivery is free from 999'); assert.match(m.html, /Paid<\/td><td[^>]*>₹950/); assert.equal(m.reply[0].Address, mail('hello')); assert.doesNotMatch(m.text + m.html, /12 Sample Road|(\b|\+91)6\d{9}\b/, 'an address or phone in an email')
   const a = await letter(mail('boss'), `New order ${first.no}, ₹950, paid`); assert.equal(pathOf(linkIn(a, 'Open it in the admin')), '/admin/orders?q=' + first.no); await wait(800); assert.equal((await box(email)).length, 1); assert.equal((await box(mail('boss'))).filter(m => m.subject.includes(first.no)).length, 1)
   await boss.go('/admin'); await boss.sees('to make'); await boss.pic('2-today')
 })

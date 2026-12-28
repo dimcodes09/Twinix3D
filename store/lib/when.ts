@@ -11,3 +11,7 @@ export const dateOf = (t: string | Date) => `${india(t).getUTCDate()} ${monthOf(
 const clock = (t: string | Date) => { const d = india(t), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` }
 /* 27 December at 1:05 am, or 27 Dec, 1:05 am */
 export const timeOf = (t: string | Date, short = false) => dayOf(t, short) + (short ? ', ' : ' at ') + clock(t)
+/* 27 Dec, also for a plain day like 2026-12-27. An order made at 1 am is not from the day before */
+export const day = (iso: string) => dayOf(iso.length > 10 ? iso : iso + 'T00:00:00+05:30', true)
+/* December 2026, from 2026-12 */
+export const monthName = (m: string) => monthOf(m.slice(0, 7) + '-01T00:00:00+05:30')

@@ -20,7 +20,9 @@ async function signedIn(name) { // a real session, using a code made by the logi
 }
 async function secondStep(db) {
   const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'a' }); assert.ifError(error)
-  const r = await db.auth.mfa.challengeAndVerify({ factorId: data.id, code: totp(data.totp.secret) }); assert.ifError(r.error); return data
+  const go = () => db.auth.mfa.challengeAndVerify({ factorId: data.id, code: totp(data.totp.secret) }); let r = await go()
+  if (r.error?.status === 500) r = await go() // the login system refuses two people in the same instant
+  assert.ifError(r.error); return data
 }
 const nothing = r => assert.ok(r.error || !r.data?.length, 'got data: ' + JSON.stringify(r.data))
 const role = async db => (await db.rpc('my_role')).data
@@ -138,6 +140,6 @@ test('every table is locked and no private function is open (also checks tables 
   assert.equal(sql("select string_agg(relname, ', ') from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity"), '')
   assert.equal(sql("select string_agg(c.relname, ', ') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and not exists (select 1 from pg_policy p where p.polrelid = c.oid)"), '')
   assert.equal(sql("select coalesce(string_agg(p.proname, ', ' order by 1), '') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')"), '')
-  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'add_stock, admin_todo, close_flag, customers, judge_return, judge_review, move_order, my_role, open_customer, open_parcel, print_files, product_ok, remove_photo, save_details, save_product, send_again, send_quote, staff_role, start_refund, work_job, work_request')
+  assert.equal(sql("select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('authenticated', p.oid, 'execute')"), 'accounts, add_stock, admin_todo, close_flag, cost_rates, count_filament, customers, filament_now, fill_cost, judge_return, judge_review, money_arrived, move_order, my_role, open_customer, open_parcel, print_files, product_ok, remove_photo, save_details, save_product, sell_offline, send_again, send_quote, shelf_print, spend, staff_role, start_refund, undo_shelf_print, void_entry, work_job, work_request')
   assert.equal(sql("select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosecdef and not coalesce(p.proconfig::text like '%search_path%', false)"), '')
 })

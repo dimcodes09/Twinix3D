@@ -1,5 +1,6 @@
 /* npm run test:checkout   (needs "npm run db", then "npm run build" and "npm start", with the practice bank closed: this test runs its own)
    Buys things in a real Chrome with practice payments: paid, failed, closed, forged, forgotten, twice, and with the bank or the shop not answering. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
@@ -23,7 +24,7 @@ let A, B
 before(async () => { sql(`delete from private.attempts where key like 'order-ip:%'`); A = thing('Paya', { qty: 8 }); B = thing('Payb', { price: 400, to_order: false, qty: 9 }); await Promise.all([openChrome(), openBank()]); [p, boss] = await Promise.all([person(390), staff(db, 'boss', 'owner')]); await p.go('/help')
   // products written straight into the database are not in the shop's saved list yet. Counting stock in admin refreshes it
   await boss.go('/admin/stock'); await boss.js(`document.querySelector('[aria-label^="Add one Paya,"]').click()`); for (let i = 0; i < 40 && left(A) !== 9; i++) await wait(100); assert.equal(left(A), 9); await wait(300) })
-after(async () => { await closeChrome(); bank?.kill(); sql(`delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.orders where email like '%-${run}@test.example'; delete from public.coupons where code like '${C}%'; delete from public.products where what = '${what}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`) })
+after(async () => { await closeChrome(); bank?.kill(); unbook(sql, run); sql(`delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.orders where email like '%-${run}@test.example'; delete from public.coupons where code like '${C}%'; delete from public.products where what = '${what}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`) })
 
 test('the owner makes a coupon and a customer uses it', async () => {
   await boss.go('/admin/offers'); for (const [k, v] of Object.entries({ code: C.toLowerCase(), off: '15', min: '1000', max: '5' })) await boss.type(`[name=${k}]`, v); await boss.click('Add coupon'); await boss.sees(C + ' works in the shop now.'); await boss.sees('From ₹1,000'); await boss.pic('1-offers')

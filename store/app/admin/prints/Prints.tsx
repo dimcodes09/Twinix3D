@@ -11,7 +11,7 @@ import { dayNow } from '@/lib/contact'
 import { material, type MatId } from '@/lib/materials'
 import { lookOf } from '@/lib/orders'
 import { themeOf, vars } from '@/lib/products'
-import { day } from '@/lib/sample'
+import { day } from '@/lib/when'
 import { addPrinter, usePrinter, workJob, type Do } from './actions'
 
 export type Job = { id: number; order_no: string; return_id: string | null; slug: string; name: string; what: string; colour: string; size_name: string; mm: number; mat: MatId; asked: string | null; qty: number; made: number; last: number; status: 'waiting' | 'printing' | 'done'; void: boolean; printer_id: string | null; grams: number | null; hours: number | null; used: number; fails: number; due: string; done_at: string | null; updated_at: string; files: string[] }
@@ -20,7 +20,8 @@ type Act = (j: Job, what: Do, a?: Parameters<typeof workJob>[3]) => Promise<bool
 const NET = 'We could not reach the shop. Check your internet and try again.', told: Record<Do, string> = { start: 'is printing', made: 'is written down', failed: 'is back in the queue', wait: 'is waiting again', undo: 'is printing again', stop: 'is off the list' }
 const hoursOf = (l: Job[]) => Math.round(l.reduce((s, j) => s + (j.hours ?? 0) * (j.qty - j.made), 0))
 
-export function Prints({ jobs, printers }: { jobs: Job[]; printers: Printer[] }) {
+export type Short = { mat: MatId; colour: string; grams: number; need: number }
+export function Prints({ jobs, printers, short }: { jobs: Job[]; printers: Printer[]; short: Short[] }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(''), router = useRouter(), owner = useStaff().role === 'owner', line = useRef<HTMLParagraphElement>(null)
   // new jobs come in while this page stays open next to the printer
   useEffect(() => { let last = Date.now(); const f = () => { if (!document.hidden && Date.now() - last > 20_000) { last = Date.now(); router.refresh() } }, t = setInterval(() => { if (!document.hidden) { last = Date.now(); router.refresh() } }, 60_000); document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f) } }, [router])
@@ -29,13 +30,15 @@ export function Prints({ jobs, printers }: { jobs: Job[]; printers: Printer[] })
   const wait = jobs.filter(j => j.status === 'waiting'), on = jobs.filter(j => j.status === 'printing'), off = jobs.filter(j => j.status === 'done'), hours = hoursOf(wait), names = new Map(printers.map(p => [p.id, p.name]))
   // same colour and material together, and the heap with the earliest day first
   const heaps = [...wait.reduce((m, j) => { const k = j.colour + j.mat; m.set(k, [...m.get(k) ?? [], j]); return m }, new Map<string, Job[]>()).values()].sort((a, b) => a[0].due.localeCompare(b[0].due))
+  // not enough on the shelf for everything that waits in this colour
+  const thin = (j: Job) => { const s = short.find(x => x.mat === j.mat && x.colour === j.colour); return s && <p className="err">{s.grams > 0 ? `Only ${s.grams.toLocaleString('en-IN')}\u00a0g` : 'None'} left, the queue needs {s.need.toLocaleString('en-IN')}&nbsp;g. <L className="link" href="/admin/stock#buy">See stock</L></p> }
   const card = (j: Job) => <Card key={j.id + j.status} j={j} busy={busy} act={act} printers={printers.filter(p => p.active)} on={names.get(j.printer_id ?? '')} owner={owner} />
   return (
     <Admin at="prints" title="Print queue" note="Every confirmed order with something to print shows up here by itself.">
       {err && <p className="err" role="alert">{err}</p>}<p role="status" tabIndex={-1} ref={line} className="done">{done}</p>
       {wait.length > 0 && <p>{hours > 0 && `About ${hours} hour${hours === 1 ? '' : 's'} of printing waiting. `}Jobs in the same colour sit together, so you change filament less often.</p>}
       <div className="lanes">
-        <section className="lane"><h2>Waiting <span className="soft num">{wait.length}</span></h2>{heaps.map(h => <div key={h[0].id} className="stack" style={{ gap: 10 }}><p className="heap" style={{ '--fil': lineColour(colour(h[0].colour).hex) } as React.CSSProperties}><i />{colour(h[0].colour).name} {material(h[0].mat).name}</p>{h.map(card)}</div>)}{!wait.length && <p className="soft">Nothing waits. New orders come here after you confirm them.</p>}</section>
+        <section className="lane"><h2>Waiting <span className="soft num">{wait.length}</span></h2>{heaps.map(h => <div key={h[0].id} className="stack" style={{ gap: 10 }}><p className="heap" style={{ '--fil': colour(h[0].colour).hex } as React.CSSProperties}><i />{colour(h[0].colour).name} {material(h[0].mat).name}</p>{thin(h[0])}{h.map(card)}</div>)}{!wait.length && <p className="soft">Nothing waits. New orders come here after you confirm them.</p>}</section>
         <section className="lane"><h2>Printing <span className="soft num">{on.length}</span></h2>{on.map(card)}{!on.length && <p className="soft">Nothing is printing.</p>}</section>
         <section className="lane"><h2>Done <span className="soft num">{off.length}</span></h2>{off.map(card)}{!off.length && <p className="soft">What you finish stays here for 2 days.</p>}</section>
       </div>
@@ -60,7 +63,7 @@ function Card({ j, busy, act, printers, on, owner }: { j: Job; busy: boolean; ac
         <div className="row2">{count}<label>Filament lost, g<input inputMode="numeric" value={g} placeholder={String(guess)} onChange={e => setG(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label></div><label>What went wrong?<input value={why} maxLength={200} placeholder="Came off the plate" onChange={e => setWhy(e.target.value)} /></label>
         <div className="acts"><button className="btn danger press" disabled={busy}>Write it down</button><button type="button" className="link" onClick={() => setBad(false)}>Back</button></div></form>
         : <>{count && <div className="form">{count}</div>}<div className="acts"><button type="button" className="btn press" disabled={busy} onClick={() => act(j, 'made', { n })}>{j.void ? j.asked ? 'It is finished' : 'Finished, put it on the shelf' : n < left ? `${n} are done` : 'Done'}</button><button type="button" className="btn line press" onClick={() => setBad(true)}>It failed</button>{j.void ? <button type="button" className="link" disabled={busy} onClick={() => act(j, 'stop')}>Stopped it</button> : <button type="button" className="link" disabled={busy} onClick={() => act(j, 'wait')}>{j.made ? 'Back to waiting' : 'Not started yet'}</button>}</div></>)}
-      {j.status === 'done' && <div className="acts"><span className="soft">{j.void ? j.asked ? 'Printed, not in stock' : 'On the shelf' : 'Ready to pack'}</span>{j.last > 0 && !j.void && <button type="button" className="link" disabled={busy} onClick={() => act(j, 'undo')}>Undo</button>}</div>}
+      {j.status === 'done' && <div className="acts"><span className="soft">{j.void ? j.asked ? 'Printed, not in stock' : 'On the shelf' : 'Printed'}</span>{j.last > 0 && !j.void && <button type="button" className="link" disabled={busy} onClick={() => act(j, 'undo')}>Undo</button>}</div>}
       {j.status !== 'done' && j.last > 0 && !j.void && <button type="button" className="link" disabled={busy} onClick={() => act(j, 'undo')} style={{ justifySelf: 'start' }}>Take back the last {j.last}</button>}
     </div>
   )

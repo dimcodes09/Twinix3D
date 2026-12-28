@@ -1,0 +1,7 @@
+/* Takes out of the accounts what a test's orders and people wrote there, and gives their filament back. Call it before the orders are deleted. */
+export const unbook = (sql, run) => sql(`set session_replication_role = replica; create temp table o as select id from public.orders where email like '%-${run}%@test.example';
+  create temp table m as select f.* from public.filament_moves f where f.by_email like '%-${run}%@test.example' or f.job_id in (select id from public.print_jobs where order_id in (select id from o));
+  update public.filament f set grams = f.grams - x.g from (select mat, colour, sum(grams) g from m group by 1, 2) x where x.mat = f.mat and x.colour = f.colour; delete from public.filament_moves where id in (select id from m);
+  delete from public.filament f where not f.counted and not exists (select 1 from public.filament_moves x where x.mat = f.mat and x.colour = f.colour);
+  delete from public.piece_moves where order_id in (select id from o); delete from public.packing_costs where order_id in (select id from o); delete from public.arrivals where order_id in (select id from o);
+  delete from public.hand_sends where order_id in (select id from o); delete from public.shelf_prints where by_email like '%-${run}%@test.example'; delete from public.spendings where order_id in (select id from o) or by_email like '%-${run}%@test.example'; delete from public.offline_sales where by_email like '%-${run}%@test.example'`)

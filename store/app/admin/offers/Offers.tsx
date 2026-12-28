@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { Admin } from '@/components/Admin'
-import { day } from '@/lib/sample'
+import { day } from '@/lib/when'
 import { inr, settings } from '@/lib/settings'
 import { addCoupon, switchCoupon } from './actions'
 export type Coupon = { code: string; off: number; min: number; ends: string | null; max: number | null; once: boolean; active: boolean; uses: number }

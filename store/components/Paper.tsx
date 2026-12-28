@@ -44,4 +44,4 @@ export function CreditPaper({ c, b }: { c: Credit; b: Bill }) {
     </article>
   )
 }
-export const PrintIt = ({ back }: { back: string }) => <div className="noprint printrow"><button type="button" className="btn press" onClick={() => print()}>Print or save as PDF</button><L className="btn line press" href={back}>Back to the order</L></div>
+export const PrintIt = ({ back, say = 'Back to the order' }: { back: string; say?: string }) => <div className="noprint printrow"><button type="button" className="btn press" onClick={() => print()}>Print or save as PDF</button><L className="btn line press" href={back}>{say}</L></div>

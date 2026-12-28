@@ -1,5 +1,6 @@
 /* npm run test:orders
    Orders, coupons, held stock and payments, straight at the local database: sums, races for the last piece, late and double payments, and who may see what. */
+import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -32,12 +33,12 @@ before(async () => {
   anon = make(); [asha, ravi, owner, packer, maker] = await Promise.all([signedIn('asha'), signedIn('ravi'), signedIn('owner', 'owner'), signedIn('packer', 'packer'), signedIn('maker', 'maker')])
   rules = (await anon.from('shop_settings').select('*').single()).data; a = await thing('OrdA', {}, 5); b = await thing('OrdB', { price: 333, to_order: false }, 3)
 })
-after(() => sql(`delete from public.refunds where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.orders where email like '%-${run}@test.example'; delete from public.coupons where code like '${run.toUpperCase()}%'; delete from public.products where what like '%${run}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`))
+after(() => unbook(sql, run) + sql(`delete from public.refunds where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.orders where email like '%-${run}@test.example'; delete from public.coupons where code like '${run.toUpperCase()}%'; delete from public.products where what like '%${run}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`))
 
 test('the sums are right, the shelf is used first, and the order keeps the prices of the day', async () => {
   const items = (500 + 250 + 99) * 2 + 500 * 7 + 333, o = await good([line(a, { size: 1, mat: 'resin', qty: 2 }), line(a, { qty: 7 }), line(b)], sum(items, 0, 'online')), r = of(o.no)
   assert.equal(items, 5531); assert.deepEqual([r.items, r.prepaid_off, r.shipping, r.total, r.status], [5531, 277, 0, 5254, 'unpaid'], 'by hand: 5% of 5531 is 276.55, so 277'); assert.deepEqual(r.lines.map(l => [l.price, l.qty, l.held]), [[849, 2, 0], [500, 7, 5], [333, 1, 1]]); assert.equal(r.days, 4)
-  assert.deepEqual(r.costs, [680, 170, 170], 'making cost: 100 g x 1.1 + 10 h x 6 = 170, and four times that at twice the height'); assert.equal(left(a), 0); assert.equal(left(b), 2)
+  const one = mat => Number(sql(`select 100 * private.gram_price('${mat}', 'neel') + 10 * hour from public.running_costs`)); assert.deepEqual(r.costs, [Math.round(one('resin') * 4), Math.round(one('pla')), Math.round(one('pla'))], 'making cost: 100 g of plastic and 10 hours, and four times that at twice the height'); assert.equal(left(a), 0); assert.equal(left(b), 2)
   sql(`update public.products set price = 9999, name = 'New name' where id = '${a.id}'`); assert.deepEqual(of(o.no).lines[1].price, 500); assert.equal(of(o.no).lines[1].name, 'OrdA'); sql(`update public.products set price = 500, name = 'OrdA' where id = '${a.id}'`)
   lapse(o.no); assert.equal(of(o.no).status, 'expired'); assert.equal(left(a), 5, 'pieces did not come back'); assert.equal(left(b), 3); sql('select private.let_go()'); assert.equal(left(a), 5, 'came back twice')
 })

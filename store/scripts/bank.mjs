@@ -35,7 +35,7 @@ const bank = createServer(async (q, a) => {
     if (u === '/v1/checkout.js') return say(200, page)
     if (u === '/practice/pay') { // what happens inside Razorpay's own window. The extra fields are for tests
       const o = orders.get(b.order_id); if (!o || b.key !== id) return bad('Order not found'); if (o.status === 'paid' && !b.twice) return bad('This order is already paid.')
-      const p = { id: name('pay'), entity: 'payment', amount: b.amount ?? o.amount, currency: 'INR', status: b.authorized ? 'authorized' : 'captured', order_id: o.id, method: b.method ?? 'upi', captured: !b.authorized }; o.payments.set(p.id, p); if (!b.authorized) o.status = 'paid'
+      const p = { id: name('pay'), entity: 'payment', amount: b.amount ?? o.amount, currency: 'INR', status: b.authorized ? 'authorized' : 'captured', order_id: o.id, method: b.method ?? 'upi', captured: !b.authorized, fee: Math.round((b.amount ?? o.amount) * .0236), tax: Math.round((b.amount ?? o.amount) * .0036) }; o.payments.set(p.id, p); if (!b.authorized) o.status = 'paid'
       if (!b.silent) setTimeout(() => { if (b.authorized) return call('payment.authorized', o, { ...p }); call('payment.captured', o, p); call('order.paid', o, p) }, b.after ?? 400)
       return say(200, { razorpay_payment_id: p.id, razorpay_order_id: o.id, razorpay_signature: sign(o.id + '|' + p.id, secret) })
     }

@@ -22,6 +22,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:photos` | Turns photos into 3D in Chrome, with every limit, a maker that fails in every way, and strangers and customers who try to get the 3D file. Same needs, with the practice 3D maker closed. Run it on its own |
 | `npm run test:returns` | Refunds, credit notes, returns, the print queue, parcels and customers, straight at the database. Run it on its own |
 | `npm run test:parcels` | Cancels, refunds, prints, books parcels and sends things back in Chrome, also with answers that get lost. Same needs, with the practice bank closed |
+| `npm run test:accounts` | Compares the accounts with sums worked out by hand, then uses Accounts, Stock and the monthly report in Chrome. Same needs, with the practice bank closed. Run it on its own |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
 
@@ -95,7 +96,34 @@ Unpaid orders keep their pieces for 20 minutes. The database then puts them back
 
 ## Print queue
 
-Every confirmed order that needs printing shows up by itself, by colour and by the day it is due. Press Start, then Done. If a print fails, write down how many grams went to waste. The order moves to printing with the first Start. Step 8 will take the grams off your filament.
+Every confirmed order that needs printing shows up by itself, by colour and by the day it is due. Press Start, then Done. If a print fails, write down how many grams went to waste. The order moves to printing with the first Start. Done and failed prints take their grams off your filament by themselves.
+
+## Accounts
+
+Only owners see Accounts. Orders write themselves down there:
+
+- **A sale** counts on the day you mark the order as packed, because that is when its invoice is made. Money that goes back counts on the day of its credit note.
+- **Costs that come by themselves:** making each piece, one box per order, the Shiprocket price, Razorpay's fee, failed prints, and new pieces for broken ones.
+- **Costs you type in:** expenses such as ads, repairs, rent or website, and what a courier took when you sent a parcel without Shiprocket. The page asks for those under "Fill these in".
+- **Offline sales** you add under "Add by hand". Pieces come off the shelf, or their filament is taken off.
+
+Profit = selling price − discount − GST − making − packing − shipping − payment fee − refunds − other expenses.
+
+Bills for filament, electricity and boxes are listed, but not taken off a second time. They are already inside the making and packing cost.
+
+**Do this first:** open Accounts, My costs. The four numbers there are starting guesses. Until you save your own, the profit is a guess too. New orders use the new numbers, old orders keep theirs.
+
+"On its way" is money you have earned that is not in your bank yet. Tick it off when it arrives. An amount with a minus is money you gave back after that: Razorpay takes it off your next payout, and keeps its fee. A wrong entry is crossed out, never changed, so you can always see what happened. The monthly report shows the same numbers on paper or as a PDF.
+
+This is for running the shop. It does not replace the books your CA (chartered accountant) keeps.
+
+## Filament and stock
+
+Add each spool once at Stock with "Add a spool I have" (weigh it and take off the empty reel) or "I bought filament". After that the grams go down by themselves when a print is done or fails. The price of a spool decides what a gram costs in new orders.
+
+A colour is marked "Low" below 300 g, or a number you choose, and also when the print queue needs more than there is. Ready pieces are marked below 5. The number beside Stock in the menu says how many things are low.
+
+Printed something to keep ready? Press "Printed for the shelf", so its filament is taken off too. Typed a wrong number? Open the list "Printed for the shelf" at the bottom of Stock and take it back, then write it down again. Do not correct it by weighing, because that would look like lost or won filament. Makers can count spools, add prints and take them back, but they never see a price.
 
 ## Parcels
 
