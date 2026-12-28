@@ -7,6 +7,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run db` | Starts the database. Do this first |
 | `npm run dev` | Starts the shop at http://localhost:5190 |
 | `npm run bank` | Opens the practice bank and the practice courier in a second Terminal window, so paying, refunds and parcels work without any account |
+| `npm run maker` | Opens the practice 3D maker in another Terminal window, so photo to 3D works without any account. Every photo becomes the same vase |
 | `npm run owner -- you@example.com` | Gives that email full admin access. Once per owner |
 | `npm run owner -- you@example.com --reset` | The same, and clears a lost authenticator |
 | `npm run db:stop` | Stops the database. Your data stays |
@@ -18,6 +19,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:delivery` | Follows orders from payment to delivery in Chrome, with every email. Same needs, with the practice bank closed. Not beside `test:requests`, because it changes the shop's state while it runs |
 | `npm run test:checkout` | Buys things in Chrome: paid, failed, closed, forged, forgotten. Same needs, with the practice bank closed |
 | `npm run test:requests` | Sends custom and bulk requests with good, wrong and large files, prices them and pays, in Chrome and at the database. Same needs, with the practice bank closed |
+| `npm run test:photos` | Turns photos into 3D in Chrome, with every limit, a maker that fails in every way, and strangers and customers who try to get the 3D file. Same needs, with the practice 3D maker closed. Run it on its own |
 | `npm run test:returns` | Refunds, credit notes, returns, the print queue, parcels and customers, straight at the database. Run it on its own |
 | `npm run test:parcels` | Cancels, refunds, prints, books parcels and sends things back in Chrome, also with answers that get lost. Same needs, with the practice bank closed |
 
@@ -42,6 +44,26 @@ Their files are private, in the `requests` storage. Files that were never sent a
 If a customer pays for a price that is not the current one, for example because their payment took long, the order waits under "To confirm" and is marked "Look at this". Confirm it, or cancel it, and the money goes back.
 
 Razorpay accounts have a highest amount for one payment. Check yours before you send a very large price.
+
+## Photo to 3D
+
+On Make your own, a customer can turn a photo into a 3D model, see it from all sides in any colour, and ask for a price. It is closed for customers until you open it at Photo to 3D in the admin. While it is closed, you can use it yourself: sign in to the shop, not the admin, with your owner email, and add a photo on Make your own.
+
+**The 3D file never leaves the server.** It lies in the private `solids` storage. The server draws 36 pictures of it, and the customer's browser gets only those. Pictures can be copied, like any picture on a screen, but they are not a 3D file. You can save the print file at Photo to 3D and in the request. A maker gets it with the open print job.
+
+**Limits.** One model a day for each customer, after a code by email, and three before they have to ask for a price. A photo that did not work does not count, up to three tries a day. For the whole shop there is a daily number you set yourself.
+
+**Look at every model before you send a price.** An AI guesses the sides it cannot see. Loose crumbs, and the photo's shadow when it was built too, are left out by themselves. The admin says how many separate pieces and open edges the rest has.
+
+Photo and model are deleted after 7 days, or with the files of the request.
+
+To connect the real maker:
+
+1. On Hugging Face, open Settings, Access Tokens, and make a token that can only read. Put it in `.env.local` as `HF_TOKEN`. Never send it to anybody.
+2. Set `PHOTO3D_URL` to the address of a Direct3D-V3 tool, `https://<owner>-direct3d-v3.hf.space`, and restart the shop.
+3. A tool of somebody else is fine for your own tests. The shop does not let customers' photos go there. For customers, make your own copy with Duplicate this Space, set its address, and add `PHOTO3D_OWN=yes`.
+
+Once the shop is online, let a timer send a POST to `/custom/photo/work` every minute with the header `Authorization: Bearer <CRON_SECRET>`. Most models start at once. The timer picks up those that were left behind. The hourly `/pay/check` deletes old ones.
 
 ## Payments
 

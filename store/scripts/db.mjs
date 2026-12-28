@@ -16,6 +16,8 @@ else {
   if (!mine.some(l => l.startsWith('RAZORPAY_KEY_ID='))) mine.push('RAZORPAY_URL=http://localhost:5191', 'RAZORPAY_KEY_ID=rzp_test_practice', 'RAZORPAY_KEY_SECRET=' + random(), 'RAZORPAY_WEBHOOK_SECRET=' + random())
   // the same for the courier: without a Shiprocket account, parcels go to the practice courier that opens with the bank
   if (!mine.some(l => l.startsWith('SHIPROCKET_EMAIL='))) mine.push('SHIPROCKET_URL=http://localhost:5192', 'SHIPROCKET_EMAIL=practice@example.test', 'SHIPROCKET_PASSWORD=' + random(), 'SHIPROCKET_HOOK_TOKEN=' + random())
+  // and for the 3D maker: without a Hugging Face key, every photo becomes the same practice vase (npm run maker)
+  if (!mine.some(l => l.startsWith('PHOTO3D_URL='))) mine.push('PHOTO3D_URL=http://localhost:5193')
   for (const k of ['CRON_SECRET', 'LINK_SECRET']) if (!mine.some(l => l.startsWith(k + '='))) mine.push(k + '=' + random())
   writeFileSync('.env.local', [`SUPABASE_URL=${s.API_URL}`, `SUPABASE_PUBLISHABLE_KEY=${s.PUBLISHABLE_KEY}`, `SUPABASE_SECRET_KEY=${s.SECRET_KEY}`, ...mine, ''].join('\n'), { mode: 0o600 })
 }

@@ -16,10 +16,11 @@ import { lastDay, pieces, type RqFile, type RqStatus, type RqView } from '@/lib/
 import { day } from '@/lib/sample'
 import { inr, settings } from '@/lib/settings'
 import { priceOf } from '@/lib/store'
+import { health } from '../photos/Photos'
 import { mailAgain, sendPrice, work } from './actions'
 import { timeOf } from '@/lib/when'
 
-export type Asked = RqView & { costs: Record<string, number>; orderNo: string | null; paying: boolean; emails: { id: number; kind: RqKind; status: 'waiting' | 'sent' | 'failed'; sent_at: string | null; problem: string }[] }
+export type Asked = RqView & { costs: Record<string, number>; orderNo: string | null; paying: boolean; emails: { id: number; kind: RqKind; status: 'waiting' | 'sent' | 'failed'; sent_at: string | null; problem: string }[]; solid: { id: string; tall: number; tris: number; parts: number; holes: number; gone_at: string | null } | null }
 const when = (t: string) => timeOf(t, true)
 const state = (r: Asked) => r.turn === 'shop' ? 'To answer' : r.over ? 'Price ran out' : { new: 'Waiting for customer', quoted: 'Waiting for customer', ordered: 'Ordered', declined: 'We said no', withdrawn: 'They said no' }[r.status]
 const lost = (r: Asked) => r.emails.some(e => e.status === 'failed')
@@ -51,10 +52,10 @@ export function Requests({ list, start, more, mailOn }: { list: Asked[]; start: 
 }
 
 /* the 3D file in the colour they chose, measured again on this computer: their browser could have said anything */
-function Solid({ f, hex, name }: { f: RqFile; hex: string; name: string }) {
+function Solid({ from, file, hex, name }: { from: string; file: string; hex: string; name: string }) {
   const [say, setSay] = useState('Opening the file')
   async function show(v: ViewerApi) {
-    try { const r = await fetch(at(f)); if (!r.ok) throw Error(); const { readModel } = await import('@/lib/three/files.js'), o = await readModel(new File([await r.blob()], f.name)); v.show(o.shape, { colour: hex }); setSay(`${o.mm.join(' × ')} mm in the file, about ${Math.max(1, Math.round(o.grams))} g of plastic`) } catch { setSay('This file could not be shown. Save it and open it in your slicer.') }
+    try { const r = await fetch(from); if (!r.ok) throw Error(); const { readModel } = await import('@/lib/three/files.js'), o = await readModel(new File([await r.blob()], file)); v.show(o.shape, { colour: hex }); setSay(`${o.mm.join(' × ')} mm in the file, about ${Math.max(1, Math.round(o.grams))} g of plastic`) } catch { setSay('This file could not be shown. Save it and open it in your slicer.') }
   }
   return <><Viewer label={`${name}. Drag to turn it.`} onReady={show} onFail={() => setSay('This device cannot show 3D. Save the file instead.')} /><p className="solid" role="status">{say}</p></>
 }
@@ -63,16 +64,17 @@ function One({ r, back, mailOn }: { r: Asked; back: string; mailOn: boolean }) {
   useEffect(() => () => clearTimeout(timer.current), [])
   const soon = (say: string) => { setDone(say); setErr(''); clearTimeout(timer.current); timer.current = window.setTimeout(() => { router.refresh(); timer.current = window.setTimeout(() => setDone(''), 3500) }, 2500) } // by then the email has gone out
   const run = async (f: () => Promise<{ error?: string }>, say: string) => { if (busy) return; setBusy(true); setDone(''); setErr(''); const x = await f().catch(() => ({ error: NET })); setBusy(false); if (x.error) setErr(x.error); else soon(say); return !x.error }
-  const c = colour(r.colour), p = lookOf({ slug: r.slug, name: r.title, what: r.kind, colour: r.colour }), t = themeOf(p, r.colour), f = pic(r), model = r.files.find(x => x.kind === 'model' && !x.gone), sent = r.files.filter(x => x.kind !== 'look'), history = r.notesOf.flatMap(m => m.quote ?? []).reverse(), q = r.quote, ended = r.status === 'ordered', hello = `Hello ${r.name.split(' ')[0]}, this is ${settings.name} about your request ${r.no}.`
+  const c = colour(r.colour), p = lookOf({ slug: r.slug, name: r.title, what: r.kind, colour: r.colour }), t = themeOf(p, r.colour), f = pic(r), model = r.files.find(x => x.kind === 'model' && !x.gone), made = r.solid && !r.solid.gone_at ? { ...r.solid, stl: `/admin/photos/file?id=${r.solid.id}&what=stl&mm=${r.solid.tall}` } : null, sent = r.files.filter(x => x.kind !== 'look'), history = r.notesOf.flatMap(m => m.quote ?? []).reverse(), q = r.quote, ended = r.status === 'ordered', hello = `Hello ${r.name.split(' ')[0]}, this is ${settings.name} about your request ${r.no}.`
   return (
     <Admin at="requests" title={r.title} note={`${r.no}, ${r.kind === 'bulk' ? 'bulk' : 'custom'}, ${when(r.at)}`} action={<a className="btn line press" href={'#' + back}>All requests</a>}>
       {!mailOn && <p className="note">Emails are not switched on yet, so they wait. The README says which keys are missing.</p>}
       <div style={{ position: 'absolute' }}><div role="status">{done && <div className="toast tell">{done}</div>}</div><div role="alert">{err && !no && <div className="toast tell bad">{err} <button type="button" className="link" onClick={() => setErr('')}>Close</button></div>}</div></div>
       <div className="two rq">
         <div className="stack" style={{ gap: 26 }}>
-          <div className="show" style={vars(t)}><div className="field" style={{ background: t.bg }} />{solid && model ? <Solid f={model} hex={c.hex} name={r.title} /> : f ? <img className="photo" src={at(f)} alt={f.kind === 'look' ? `Their model in ${c.name}` : 'The photo they sent'} /> : <div className="lone"><Shot p={p} colour={r.colour} eager /></div>}
-            {model && <button type="button" className="btn press" onClick={() => setSolid(!solid)}>{solid ? 'Back to the picture' : 'See it in 3D'}</button>}</div>
+          <div className="show" style={vars(t)}><div className="field" style={{ background: t.bg }} />{solid && (model || made) ? <Solid from={model ? at(model) : made!.stl} file={model?.name ?? 'made.stl'} hex={c.hex} name={r.title} /> : f ? <img className="photo" src={at(f)} alt={f.kind === 'look' ? `Their model in ${c.name}` : 'The photo they sent'} /> : <div className="lone"><Shot p={p} colour={r.colour} eager /></div>}
+            {(model || made) && <button type="button" className="btn press" onClick={() => setSolid(!solid)}>{solid ? 'Back to the picture' : 'See it in 3D'}</button>}</div>
           <dl className="pl"><div><dt>Pieces</dt><dd>{r.qty.toLocaleString('en-IN')}</dd></div><div><dt>Colour</dt><dd>{c.name}{r.exact && <>, to match <b>{r.exact}</b></>}</dd></div><div><dt>Material</dt><dd>{r.mat === 'help' ? 'We choose' : material(r.mat).name}</dd></div><div><dt>Size</dt><dd>{r.size || 'Not said'}{r.scale !== 100 && `, ${r.scale}% of the file`}</dd></div>{r.grams ? <div><dt>Plastic, as their browser measured it</dt><dd>about {r.grams.toLocaleString('en-IN')} g each</dd></div> : null}{r.by && <div><dt>Needed by</dt><dd>{day(r.by)}</dd></div>}<div><dt>Deliver to pincode</dt><dd>{r.pin}</dd></div></dl>
+          {made && <div className="card"><h2>3D model made from their photo</h2><p>{health(made)}. Longest side {made.tall / 10} cm. An AI made the shape, so look at it from all sides in 3D before you send a price.</p><div><a className="btn line press" href={made.stl} download>Save the print file</a></div></div>}
           {r.notes && <div><h2>Their notes</h2><p className="said" style={{ marginTop: 6 }}>{r.notes}</p></div>}
           {sent.length > 0 && <div><h2>Their files</h2><div className="files" style={{ marginTop: 10 }}>{sent.map(x => x.kind === 'photo' && !x.gone ? <a key={x.id} href={at(x)} target="_blank" rel="noreferrer" aria-label={`Open ${x.name}`}><img src={at(x)} alt={x.name} /></a> : <FileName key={x.id} f={x} href={at(x, true)} />)}</div><p className="soft" style={{ marginTop: 8 }}>Files come from strangers. Open them only in your slicer.</p></div>}
           <div><h2>Messages</h2>{r.notesOf.length > 0 && <Thread list={r.notesOf} me="shop" show={x => x.kind !== 'model' && !x.gone ? <a href={at(x)} target="_blank" rel="noreferrer" aria-label={`Open ${x.name}`}><img src={at(x)} alt={x.name} /></a> : <FileName f={x} href={at(x, true)} />} />}

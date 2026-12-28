@@ -7,6 +7,7 @@ import { dayWrong, filled, okEmail, okGstin, okName, okPhone, okPin, pinIn, plai
 import { materials } from '@/lib/materials'
 import { okKey } from '@/lib/orders'
 import { MOST, okId, okRq, type RqView } from '@/lib/requests'
+import { LARGE, SMALL } from '@/lib/solid'
 import { DOWN, tidy } from '@/lib/server/codes'
 import { allow, visitor } from '@/lib/server/limit'
 import { mailSoon } from '@/lib/server/mail'
@@ -24,15 +25,15 @@ const text = (v: unknown, n: number) => plain(String(v ?? '').replace(/\r\n?/g, 
 const whole = (v: unknown, a: number, b: number) => Number.isInteger(v) && (v as number) >= a && (v as number) <= b
 const ids = (v: unknown): string[] | null => Array.isArray(v) && v.length <= MOST + 1 && v.every(okId) ? v : null
 
-/* slug: a shop product in bulk, with size as its number. Otherwise title and sizeName describe the file */
-export type Ask = { key: string; files: string[]; slug: string; title: string; colour: string; exact: string; mat: string; size: number; sizeName: string; scale: number; grams: number | null; qty: number; by: string; notes: string } & Record<'name' | 'phone' | 'email' | 'pin' | 'company' | 'gstin', string>
-/* files: they have to be sent once more. changed: an earlier press did arrive, with other words in it */
-export type Asked = { error?: string; files?: true; no?: string; changed?: boolean }
+/* slug: a shop product in bulk, with size as its number. Otherwise title and sizeName describe the file. solid: their model made from a photo, tall: its longest side in mm */
+export type Ask = { key: string; files: string[]; slug: string; title: string; colour: string; exact: string; mat: string; size: number; sizeName: string; scale: number; grams: number | null; qty: number; by: string; notes: string; solid?: string; tall?: number } & Record<'name' | 'phone' | 'email' | 'pin' | 'company' | 'gstin', string>
+/* files: they have to be sent once more. solid: their 3D model is gone. changed: an earlier press did arrive, with other words in it */
+export type Asked = { error?: string; files?: true; solid?: true; no?: string; changed?: boolean }
 export async function sendRequest(a: Ask): Promise<Asked> {
   try {
     const files = ids(a.files), slug = String(a.slug ?? ''), by = String(a.by ?? '')
     const who = { name: t(tidyName(String(a.name ?? '')), 80), phone: tidyPhone(t(a.phone, 20)), email: tidy(a.email), pin: t(a.pin, 6), company: t(a.company, 100), gstin: t(a.gstin, 15).toUpperCase() }
-    if (!okKey(a.key) || !files || !colours.some(c => c.id === a.colour) || !(a.mat === 'help' && !slug || materials.some(m => m.id === a.mat)) || !whole(a.size, 0, 5) || !whole(a.scale, 10, 1000) || (a.grams !== null && !whole(a.grams, 0, 100000)) || !/^[a-z0-9-]{0,60}$/.test(slug)) return { error: DOWN }
+    if (!okKey(a.key) || !files || !colours.some(c => c.id === a.colour) || !(a.mat === 'help' && !slug || materials.some(m => m.id === a.mat)) || !whole(a.size, 0, 5) || !whole(a.scale, 10, 1000) || (a.grams !== null && !whole(a.grams, 0, 100000)) || !/^[a-z0-9-]{0,60}$/.test(slug) || (a.solid !== undefined && (!okId(a.solid) || !!slug || !whole(a.tall, SMALL, LARGE)))) return { error: DOWN }
     if (!slug && !files.length) return { error: 'Add a 3D file or a photo first.' }
     if (!whole(a.qty, 1, 99999)) return { error: 'How many do you need?' }
     if (slug && a.qty < 20) return { error: 'Bulk orders start at 20 pieces.' }
@@ -44,10 +45,12 @@ export async function sendRequest(a: Ask): Promise<Asked> {
     if (who.gstin && !okGstin(who.gstin)) return { error: 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.' }
     const home = onlyIn(await shopRules()); if (home && !pinIn(who.pin, home)) return { error: `This pincode is not in ${home}. For now we deliver inside ${home} only.` }
     if (!await allow('ask-ip', await visitor(), 30, 60) || !await allow('ask', who.email, 10, 60)) return { error: SLOW }
-    const what = { slug, title: t(String(a.title ?? '').replace(/[.@<>:/\\]+/g, ' '), 40) || 'Your print', colour: a.colour, exact: t(a.exact, 80), mat: a.mat, size: a.size, size_name: slug ? '' : t(a.sizeName, 60), scale: a.scale, grams: a.grams, qty: a.qty, needed_by: by || null, notes: text(a.notes, 2000) }
+    const what = { slug, title: t(String(a.title ?? '').replace(/[.@<>:/\\]+/g, ' '), 40) || 'Your print', colour: a.colour, exact: t(a.exact, 80), mat: a.mat, size: a.size, size_name: slug ? '' : t(a.sizeName, 60), scale: a.scale, grams: a.grams, qty: a.qty, needed_by: by || null, notes: text(a.notes, 2000), ...(a.solid && { solid: a.solid, tall: a.tall }) }
     const { data: { user } } = await (await writer('shop')).auth.getUser()
+    const gone = { solid: true as const, error: 'Your 3D model is not here any more. Press the button again to send the photo as it is.' }; if (a.solid && !user) return gone // signed out meanwhile
     const { data, error } = await office().rpc('add_request', { p: { ...what, ...who, files, key_hash: hash(a.key), request: hash(JSON.stringify([what, who, files])), user_id: user?.id ?? null } })
     if (error?.message === 'files') return { files: true, error: 'Your files have to be sent once more. Press the button again.' }
+    if (error?.message === 'solid') return gone
     if (error?.message === 'gone') { updateTag('products'); return { error: 'This piece just changed in the shop. Load the page again to see it as it is now.' } }
     if (error?.message === 'too_many') return { error: 'We still have 5 requests from this mobile or email to answer. Please wait for our price first.' }
     if (error) throw error

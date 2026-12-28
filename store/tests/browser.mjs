@@ -34,7 +34,7 @@ export async function staff(db, name, role) {
 }
 export async function openChrome() {
   await fetch(site + '/help').catch(() => { throw Error('Start the shop first: npm run build, then npm start') })
-  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--no-first-run'], { stdio: 'ignore' })
+  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--no-first-run', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { stdio: 'ignore' })
   let v; for (let i = 0; i < 60 && !v; i++) { await wait(150); v = await fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.json()).catch(() => null) }
   ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) wants.get(m.id)?.(m); else hear.get(m.sessionId)?.(m) }
 }
