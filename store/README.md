@@ -37,7 +37,9 @@ The admin is at http://localhost:5190/admin.
 
 ## Products
 
-Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it. A maker can download the files of prints that are waiting or running, and no others.
+Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it. A product helper's own files can be read by that helper too, until the product is in the shop. A maker can download the files of prints that are waiting or running, and no others.
+
+**Somebody else can add them for you.** In Settings, People with access, add their email as "Product helper" and send them the message that appears. They sign in at `/admin` and see only the products they added: no orders, customers, costs or accounts. What they add stays hidden. You find it at the top of Products under "To check", and it goes in the shop when you press Show or save it with "Put it in the shop". After that only an owner can change it. To let them change it again, hide it. "Owner" in the same list gives full access, also to money and customers.
 
 The ten samples come with the database. `node scripts/models.mjs in.json out.bin [most triangles]` remakes their 3D files.
 

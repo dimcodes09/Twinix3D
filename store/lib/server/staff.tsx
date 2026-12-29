@@ -20,5 +20,5 @@ export async function gate(area: Area, page: React.ReactNode) {
 export async function needToAct(area: Area) {
   const db = await writer('admin'), { data: { user } } = await db.auth.getUser(), { data: role } = user ? await db.rpc('my_role') : { data: null }
   if (!user || !role || !may(role as Role, area)) throw Error('Not allowed')
-  return { db, id: user.id, email: user.email! }
+  return { db, id: user.id, email: user.email!, role: role as Role }
 }

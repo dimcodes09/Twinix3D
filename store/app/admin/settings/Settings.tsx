@@ -1,9 +1,9 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Admin } from '@/components/Admin'
 import { roles, type Role } from '@/lib/roles'
 import { states } from '@/lib/contact'
-import type { Rules } from '@/lib/settings'
+import { settings, type Rules } from '@/lib/settings'
 import { addPerson, changePerson, resetAuthenticator, saveBusiness, saveRules } from './actions'
 import { timeOf } from '@/lib/when'
 
@@ -68,8 +68,23 @@ function BusinessForm({ rules }: { rules: Rules }) {
     </form>
   )
 }
+/* No email goes out by itself: the owner sends this the way they talk to that person anyway */
+const inviteFor = (email: string, role: Role) => `Hi! You can now ${role === 'lister' ? 'add products to' : 'help run'} ${settings.name}.
+
+1. Open ${location.origin}/admin
+2. Sign in with ${email}. We email you a code.
+3. The first time, you also connect an authenticator app, like Google Authenticator. It is free and takes a minute.${role === 'lister' ? '\n4. Press "Add a product". A photo or a 3D file, a name and a price are enough. I check it before it goes in the shop.' : ''}`
+function Invite({ text }: { text: string }) {
+  const [say, setSay] = useState(''), box = useRef<HTMLTextAreaElement>(null)
+  return (
+    <div className="invite"><label>Message for them<textarea ref={box} readOnly value={text} rows={11} /></label>
+      <div className="pair"><button type="button" className="btn press" onClick={() => navigator.clipboard.writeText(text).then(() => setSay('Copied.'), () => { box.current?.select(); setSay('Marked. Copy it from here.') })}>Copy</button><a className="btn line press" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
+      <p role="status" style={{ fontWeight: 600 }}>{say}</p>
+      {/^(localhost|127\.)/.test(location.hostname) && <p className="note">This shop runs only on this computer for now. The link works for others once the shop is online.</p>}</div>
+  )
+}
 function People({ me, people }: { me: string; people: Person[] }) {
-  const [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState('')
+  const [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(''), [invite, setInvite] = useState(''), [role, setRole] = useState<Role>('lister')
   async function run(f: () => Promise<string | undefined>, done = '') { if (busy) return false; setBusy(true); setErr(''); setOk(''); const bad = await f().catch(net); setBusy(false); setSure(''); if (bad) setErr(bad); else setOk(done); return !bad }
   return (
     <section className="card people"><h2>People with access</h2>
@@ -79,12 +94,13 @@ function People({ me, people }: { me: string; people: Person[] }) {
           <button type="button" className="link" disabled={busy} onClick={() => run(() => changePerson(p.user_id, { active: !p.active }), p.active ? 'Switched off. They are signed out now.' : 'Switched on.')}>{p.active ? 'Switch off' : 'Switch on'}</button>
           <button type="button" className="link" disabled={busy} onClick={() => sure === p.user_id ? run(() => resetAuthenticator(p.user_id), 'Reset. They set up a new one at their next sign-in.') : setSure(p.user_id)}>{sure === p.user_id ? 'Sure? Reset it' : 'Lost phone'}</button></div>}
       </li>)}</ul>
-      <form className="form" noValidate onSubmit={async e => { e.preventDefault(); const f = e.currentTarget, d = new FormData(f); if (await run(() => addPerson(String(d.get('email')), d.get('role') as Role), 'Added. They can sign in at /admin with that email.')) f.reset() }}>
+      <form className="form" noValidate onSubmit={async e => { e.preventDefault(); const f = e.currentTarget, d = new FormData(f), email = String(d.get('email')).trim().toLowerCase(); setInvite(''); if (await run(() => addPerson(email, role), 'Added. Send them this message, then they can start:')) { f.reset(); setInvite(inviteFor(email, role)) } }}>
         <label>Give someone access<input name="email" type="email" autoCapitalize="none" autoComplete="off" placeholder="Their email" /></label>
-        <label>They can do<select name="role" defaultValue="maker">{Object.entries(roles).map(([k, r]) => <option key={k} value={k}>{r.name}: {r.can.toLowerCase()}</option>)}</select></label>
+        <label>They are<select name="role" value={role} onChange={e => setRole(e.target.value as Role)}>{Object.entries(roles).map(([k, r]) => <option key={k} value={k}>{r.name}</option>)}</select><small className="soft">{role === 'owner' ? 'Can do everything, also see money and customers.' : `${roles[role].can}.`}</small></label>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn press" aria-busy={busy}>Add</button><p role="status" style={{ fontWeight: 600 }}>{ok}</p>
       </form>
+      {invite && <Invite text={invite} />}
     </section>
   )
 }

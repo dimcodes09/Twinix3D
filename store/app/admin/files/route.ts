@@ -5,7 +5,7 @@ const starts = (b: Uint8Array, s: string, at = 0) => [...s].every((c, i) => b[at
 /* what a file really is, whatever its name says */
 const kind = (b: Uint8Array) => starts(b, 'RIFF') && starts(b, 'WEBP', 8) ? 'image/webp' : starts(b, '\x89PNG\r\n\x1a\n') ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : ''
 
-/* Saves one file while a product is being edited. Owner only: checked here, and again by the storage rules. */
+/* Saves one file while a product is being edited. Owners and product helpers only: checked here, and again by the storage rules, which keep helpers to their own hidden products. */
 export async function PUT(req: Request) {
   const { db } = await needToAct('products').catch(() => ({ db: null })); if (!db) return say(403, 'Please sign in again.')
   const from = req.headers.get('origin'); if (!from || new URL(from).host !== req.headers.get('host')) return say(403, 'Not allowed')

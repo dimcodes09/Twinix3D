@@ -27,14 +27,14 @@ export async function checkStaffCode(raw: string, code: string) {
   } catch (e) { console.error('checkStaffCode', e); return DOWN }
 }
 /* First visit: makes the QR code for the authenticator app. Refuses once an authenticator is set up. */
-export async function startAuthenticator(): Promise<{ err: string } | { qr: string; secret: string }> {
+export async function startAuthenticator(): Promise<{ err: string } | { qr: string; secret: string; uri: string }> {
   try {
     const db = await writer('admin'), { data: { user } } = await db.auth.getUser()
     if (!user || !await isStaff('user_id', user.id)) return { err: 'You were signed out. Please start again.' }
     if (user.factors?.some(f => f.status === 'verified')) return { err: 'Your authenticator is already set up. Reload this page.' }
     for (const f of user.factors ?? []) await db.auth.mfa.unenroll({ factorId: f.id })
     const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp', issuer: 'Twinix 3D admin', friendlyName: 'Authenticator' }); if (error) throw error
-    return { qr: data.totp.qr_code, secret: data.totp.secret }
+    return { qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri }
   } catch (e) { console.error('startAuthenticator', e); return { err: DOWN } }
 }
 export async function checkAuthenticator(code: string) {

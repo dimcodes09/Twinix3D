@@ -8,7 +8,7 @@ const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (
 export const fileName = /^\/files\/p\/([0-9a-f-]{36})\/[a-z0-9-]{4,40}$/
 
 /* the first thing to fix, in plain words, or '' */
-export function problem(d: Draft): string {
+export function problem(d: Draft, helper = false): string {
   if (!d.name || d.name.length > 14) return 'The name needs 1 to 14 letters.'
   if (d.what.length < 3 || d.what.length > 40) return 'Say what it is in 3 to 40 letters, like "Elephant pen stand".'
   if (!whole(d.price, 1, 500000)) return 'Add a price in whole rupees.'
@@ -31,7 +31,7 @@ export function problem(d: Draft): string {
     if (d.ready.some(r => !whole(r.qty, 0, 100000) || !d.sizes[r.size] || !d.mats.some(m => m.id === r.mat) || !colours.some(c => c.id === r.colour))) return 'Check the pieces in stock: each needs a colour, a size and a material you sell.'
     if (new Set(d.ready.map(r => `${r.colour} ${r.size} ${r.mat}`)).size < d.ready.length) return 'Two stock lines are the same. Join them into one.'
   }
-  if (d.live && !d.shot && !d.photos.length) return 'Add a 3D file or a photo before you put it in the shop.'
+  if ((d.live || helper) && !d.shot && !d.photos.length) return helper ? 'Add a 3D file or a photo first.' : 'Add a 3D file or a photo before you put it in the shop.'
   return ''
 }
 /* the same sum as private.making_cost() in the database, which counts with the exact colour. This one is for showing about how much */
