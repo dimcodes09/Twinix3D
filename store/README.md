@@ -194,6 +194,17 @@ If the online database is ever lost: make a new Supabase project, run `npx supab
 
 To ring a timer while `npm run cloud` runs: `curl "http://localhost:5198/cdn-cgi/handler/scheduled?cron=7+*+*+*+*"`. The last line of its output says what happened. `test:delivery` fails there in one place, because it starts a second, normal copy of the shop that hears nothing from the first.
 
+## Putting it online
+
+`npm run online` builds a fresh copy of the shop, sends it to Cloudflare and tells you the address. Run it again for every new version. It needs `npx wrangler login` once, and `store/.env.live` with the online database's address and keys, `SITE_URL` and two new secrets. `npm run online -- check` only looks.
+
+- **Free address.** With `SITE_URL=https://your-name.pages.dev` the shop itself has no address. Visitors come through a small front door (`front/`), which also hands out the pictures and styles, so those do not count towards the free plan's 100,000 visits a day.
+- **Your own domain.** Put it in `SITE_URL` once Cloudflare looks after the domain. The front door is then left out.
+- **Database first.** After a new file in `supabase/migrations`, run `npx supabase db push --db-url <DATABASE_URL>` before `npm run online`.
+- **What the free plan means.** Finished pages wait in Cloudflare's key-value store, at most 1,000 changes a day, and every visit may use 10 milliseconds of computing. That is enough to show the shop and add products. Take the paid plan before you open for orders.
+
+To try the front door on this computer: `npm run cloud -- front`.
+
 ## Opening day
 
 Do these in order. `npm run check:live` tells you which are left.
@@ -205,11 +216,7 @@ Do these in order. `npm run check:live` tells you which are left.
 5. **Emails and parcels.** See above.
 6. **Your business.** Fill in Settings, with the person who answers complaints. Replace the four guesses under Accounts, My costs. Count your spools at Stock. Add your own products and hide the samples.
 7. **Rules.** A CA or lawyer reads the Help page: returns, privacy, terms.
-8. **Hosting.** Cloudflare Workers, paid plan. `npm run cloud` already runs the shop on the same engine here, and the test suites pass on it. What is left needs your account:
-   - Sign in with `npx wrangler login`. Make the two stores near India: `npx wrangler r2 bucket create twinix-store-pages --location apac` and `npx wrangler d1 create twinix-store-tags --location apac`. Put the id that the second one shows into `wrangler.jsonc` as `database_id`, and add your domain there: `"routes": [{ "pattern": "your-shop.in", "custom_domain": true }]`.
-   - Save every line of `.env.live` as a secret of the Worker, except `DATABASE_URL`, which stays on your computer.
-   - Build in a fresh copy of this folder, never in this one: the tool packs every `.env` file it finds into the shop. In the copy, with `.env.live` outside it: `node --env-file=../.env.live node_modules/@opennextjs/cloudflare/dist/cli/index.js build`, then the same with `deploy`.
-   - Leave `workers_dev` and `preview_urls` off. At a second address people could walk around the limits on tries.
+8. **Hosting.** Sign in with `npx wrangler login`, then `npm run online`. See "Putting it online" above. For the opening use the paid plan and your own domain in `SITE_URL`.
 9. **Timers.** They are part of the shop (`wrangler.jsonc` and `worker.mjs`) and start by themselves: emails every 5 minutes, payments, refunds, parcels and old files every hour, photo to 3D every minute. Look at Cloudflare, Workers, your shop, Logs: each says what it did. Without Cloudflare, send a POST with `Authorization: Bearer <CRON_SECRET>` to `/mail/send`, `/pay/check` and `/custom/photo/work`.
 10. **Try it.** Sell the last piece of something and see the page say so. Send a 50 MB file with a request, three at the same time. Look at the shop on a real iPhone and a low-cost Android.
 11. **Open.** Set `NEXT_PUBLIC_SHOP_OPEN=yes`, build, and run `npm run check:live` until nothing is missing.

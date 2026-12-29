@@ -5,14 +5,14 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  // only through our own domain: the free test addresses would let people walk around the robot check and the limits
+  // no address of its own: visitors come through the front door (front/worker.js) or, later, our own domain. A second address would let people walk around the robot check
   "workers_dev": false,
   "preview_urls": false,
   "keep_vars": true, // the settings typed in at Cloudflare stay when a new version goes up
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "twinix-store" }],
-  // finished pages, which of them are out of date, and who makes them again
-  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "twinix-store-pages" }],
+  // finished pages, which of them are out of date, and who makes them again. "npm run online" fills in the two ids
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "made-at-launch" }],
   "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "twinix-store-tags", "database_id": "made-at-launch" }],
   "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],

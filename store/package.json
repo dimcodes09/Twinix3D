@@ -31,7 +31,8 @@
     "test:safety": "node --env-file=.env.local --test tests/safety.test.mjs",
     "test:open": "node --env-file=.env.local scripts/open.mjs",
     "test:launch": "node --env-file=.env.local --test tests/launch.test.mjs",
-    "cloud": "node --env-file=.env.local scripts/cloud.mjs"
+    "cloud": "node --env-file=.env.local scripts/cloud.mjs",
+    "online": "node scripts/online.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
