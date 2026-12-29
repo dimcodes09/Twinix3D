@@ -17,9 +17,9 @@ export async function PUT(req: Request) {
     if (error) { console.error('original', error); return say(502, 'The file could not be saved. Try again.') }
     return say(200, 'ok')
   }
-  const m = /^p\/[0-9a-f-]{36}\/[a-z0-9-]{4,40}\.(webp|bin)$/.exec(at); if (box !== 'shop' || !m) return say(400, 'Wrong file name')
+  const m = /^p\/[0-9a-f-]{36}\/[a-z0-9-]{4,40}\.(webp|bin|jpg)$/.exec(at); if (box !== 'shop' || !m) return say(400, 'Wrong file name')
   if (size > 8 * 1024 * 1024) return say(413, 'That file is too big.')
-  const b = new Uint8Array(await req.arrayBuffer()), type = m[1] === 'bin' ? (starts(b, 'TWX1') ? 'application/octet-stream' : '') : kind(b)
+  const b = new Uint8Array(await req.arrayBuffer()), type = m[1] === 'bin' ? (starts(b, 'TWX1') ? 'application/octet-stream' : '') : m[1] === 'jpg' ? (kind(b) === 'image/jpeg' ? 'image/jpeg' : '') : kind(b)
   if (!type || b.length > 8 * 1024 * 1024) return say(415, 'That is not a picture or a model we can show.')
   const { error } = await db.storage.from(box).upload(at, b, { contentType: type, cacheControl: '31536000' })
   if (error) { console.error('shop file', error); return say(502, 'The file could not be saved. Try again.') }

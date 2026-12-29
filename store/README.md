@@ -23,6 +23,9 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:returns` | Refunds, credit notes, returns, the print queue, parcels and customers, straight at the database. Run it on its own |
 | `npm run test:parcels` | Cancels, refunds, prints, books parcels and sends things back in Chrome, also with answers that get lost. Same needs, with the practice bank closed |
 | `npm run test:accounts` | Compares the accounts with sums worked out by hand, then uses Accounts, Stock and the monthly report in Chrome. Same needs, with the practice bank closed. Run it on its own |
+| `npm run test:ui` | Small comforts that break without anybody noticing, in Chrome: the chat button, scrolling, sharing. Same needs |
+| `npm run test:safety` | Too many tries, huge or false files, forged addresses, late payments. Same needs, with the practice bank closed |
+| `npm run test:open` | Makes a copy of the shop, opens it as on the first day, and checks what Google, customers and robots get. Takes its own place, so nothing here changes |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
 
@@ -60,7 +63,7 @@ Photo and model are deleted after 7 days, or with the files of the request.
 
 To connect the real maker:
 
-1. On Hugging Face, open Settings, Access Tokens, and make a token that can only read. Put it in `.env.local` as `HF_TOKEN`. Never send it to anybody.
+1. On Hugging Face, open Settings, Access Tokens, and make a token that can only read. Put it in `.env.local` as `HF_TOKEN`. Never send it to anybody. For tools of other people use a second account made only for this: the key goes to them with every photo, so it must open nothing of yours.
 2. Set `PHOTO3D_URL` to the address of a Direct3D-V3 tool, `https://<owner>-direct3d-v3.hf.space`, and restart the shop.
 3. A tool of somebody else is fine for your own tests. The shop does not let customers' photos go there. For customers, make your own copy with Duplicate this Space, set its address, and add `PHOTO3D_OWN=yes`.
 
@@ -142,6 +145,16 @@ Without Shiprocket everything still works: choose "Send it", pick the courier an
 
 Bringing a returned piece back from the customer is not booked by the shop. The customer sends it, or you book the pickup in Shiprocket.
 
+## Google and link previews
+
+The shop makes its own list of pages, its product facts for Google, and a picture for every link shared in WhatsApp. While it is a preview, it asks Google to stay away.
+
+Once it is open:
+
+1. Add the site in Google Search Console, choose "HTML tag", and set the code as `GOOGLE_SITE_VERIFICATION`. Build again and press Verify.
+2. There, under Sitemaps, add `https://your-site/sitemap.xml`.
+3. After a few days, look at Pages and at Merchant listings. They say what Google could not read.
+
 ## Invoices
 
 Fill in "Your business" in Settings first. Without the name, address and state no order can be packed, because packing makes the invoice. Add the GSTIN only if the business is registered for GST.
@@ -156,4 +169,4 @@ Once the shop is online:
 2. Set `RESEND_API_KEY`, `MAIL_FROM` (an address on that domain), `SITE_URL` and `LINK_SECRET` (any long random text, for the private links to orders and requests) on the server. If one is missing, no email goes out and the Orders page says so.
 3. Let a timer send a POST to `/mail/send` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`. Most emails go out at once. The timer sends the ones that failed the first time.
 
-`.env.local` holds the keys. Never share it or put it online.
+`.env.local` and `.env.live` hold the keys. Never share them or put them online.

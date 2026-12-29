@@ -1,6 +1,7 @@
 import type { MatId } from './materials'
 import { starters } from './starters'
 import { colour } from './colours'
+import { inr } from './settings'
 import { themesFor, type Theme } from './theme'
 
 export type Size = { name: string; mm: number; add: number }
@@ -10,6 +11,7 @@ export type Product = {
   toOrder: boolean; days: number; grams: number; hours: number; colour: string; light: boolean; plant: boolean
   sizes: Size[]; mats: { id: MatId; add: number }[]; theme: Theme | null
   shot: string | null; model: string | null; form: string | null; photos: string[]
+  share?: string | null // the picture shown with a link to it, without .jpg
   ready: Ready[] // pieces that can leave today
 }
 export type Pick = { colour: string; size: number; mat: MatId }
@@ -25,6 +27,11 @@ export const anyProduct = (slug: string) => by.get(slug) ?? old.get(slug)
 /* a page may show a product that was posted after this visitor's list was loaded */
 export const keep = (p: Product) => { if (by.get(p.slug) !== p) { by.set(p.slug, p); list = [...by.values()] } }
 export const cats = (l = list) => [...new Set(l.map(p => p.cat))]
+/* the address of a category: "Wall art" lives at /shop/wall-art */
+export const catSlug = (c: string) => c.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'more'
+/* "6 pieces from ₹349" */
+export const fromPrice = (l: Product[]) => `${l.length} ${l.length === 1 ? 'piece' : 'pieces'} from ${inr(Math.min(...l.map(p => p.price)))}`
+export const catPath = (c: string) => '/shop/' + encodeURIComponent(catSlug(c))
 
 export const has3d = (p: Product) => !!(p.model || p.form)
 export const readyQty = (p: Product, w: Pick) => p.ready.find(r => r.colour === w.colour && r.size === w.size && r.mat === w.mat)?.qty ?? 0

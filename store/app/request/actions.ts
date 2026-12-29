@@ -14,6 +14,7 @@ import { mailSoon } from '@/lib/server/mail'
 import { hash, mailKey, settle } from '@/lib/server/orders'
 import { keyId, newOrder, payOn, script } from '@/lib/server/razorpay'
 import { orderOf, rqView, theirRequest, type RqRow } from '@/lib/server/requests'
+import { person, ROBOT } from '@/lib/server/robot'
 import { shopRules } from '@/lib/server/rules'
 import { office, writer } from '@/lib/server/supabase'
 import { isPreview, onlyIn } from '@/lib/settings'
@@ -26,7 +27,7 @@ const whole = (v: unknown, a: number, b: number) => Number.isInteger(v) && (v as
 const ids = (v: unknown): string[] | null => Array.isArray(v) && v.length <= MOST + 1 && v.every(okId) ? v : null
 
 /* slug: a shop product in bulk, with size as its number. Otherwise title and sizeName describe the file. solid: their model made from a photo, tall: its longest side in mm */
-export type Ask = { key: string; files: string[]; slug: string; title: string; colour: string; exact: string; mat: string; size: number; sizeName: string; scale: number; grams: number | null; qty: number; by: string; notes: string; solid?: string; tall?: number } & Record<'name' | 'phone' | 'email' | 'pin' | 'company' | 'gstin', string>
+export type Ask = { key: string; robot?: string; files: string[]; slug: string; title: string; colour: string; exact: string; mat: string; size: number; sizeName: string; scale: number; grams: number | null; qty: number; by: string; notes: string; solid?: string; tall?: number } & Record<'name' | 'phone' | 'email' | 'pin' | 'company' | 'gstin', string>
 /* files: they have to be sent once more. solid: their 3D model is gone. changed: an earlier press did arrive, with other words in it */
 export type Asked = { error?: string; files?: true; solid?: true; no?: string; changed?: boolean }
 export async function sendRequest(a: Ask): Promise<Asked> {
@@ -44,7 +45,9 @@ export async function sendRequest(a: Ask): Promise<Asked> {
     if (!okPin(who.pin)) return { error: 'A pincode has 6 digits, like 411001.' }
     if (who.gstin && !okGstin(who.gstin)) return { error: 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.' }
     const home = onlyIn(await shopRules()); if (home && !pinIn(who.pin, home)) return { error: `This pincode is not in ${home}. For now we deliver inside ${home} only.` }
-    if (!await allow('ask-ip', await visitor(), 30, 60) || !await allow('ask', who.email, 10, 60)) return { error: SLOW }
+    if (!await allow('ask-ip', await visitor(), 30, 60)) return { error: SLOW }
+    if (!await person(a.robot, 'request')) return { error: ROBOT }
+    if (!await allow('ask', who.email, 10, 60)) return { error: SLOW }
     const what = { slug, title: t(String(a.title ?? '').replace(/[.@<>:/\\]+/g, ' '), 40) || 'Your print', colour: a.colour, exact: t(a.exact, 80), mat: a.mat, size: a.size, size_name: slug ? '' : t(a.sizeName, 60), scale: a.scale, grams: a.grams, qty: a.qty, needed_by: by || null, notes: text(a.notes, 2000), ...(a.solid && { solid: a.solid, tall: a.tall }) }
     const { data: { user } } = await (await writer('shop')).auth.getUser()
     const gone = { solid: true as const, error: 'Your 3D model is not here any more. Press the button again to send the photo as it is.' }; if (a.solid && !user) return gone // signed out meanwhile

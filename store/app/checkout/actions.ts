@@ -9,12 +9,14 @@ import { allow, visitor } from '@/lib/server/limit'
 import { mailSoon } from '@/lib/server/mail'
 import { byLink, hash, orderBy, reviewsFor, settle, theirs, view, type Row } from '@/lib/server/orders'
 import { keyId, newOrder, payOn, paySigned, script } from '@/lib/server/razorpay'
+import { person, ROBOT } from '@/lib/server/robot'
 import { shopRules } from '@/lib/server/rules'
 import { office, writer } from '@/lib/server/supabase'
 import { isPreview, onlyIn } from '@/lib/settings'
 import type { Line } from '@/lib/store'
 
-export type Ask = { key: string; prev?: string; lines: Line[]; coupon: string; pay: 'online' | 'cod'; total: number; to: Record<'email' | 'phone' | 'name' | 'line' | 'city' | 'state' | 'pin' | 'gstin', string> }
+/* robot: the answer of the robot check, '' when it is off */
+export type Ask = { key: string; prev?: string; robot?: string; lines: Line[]; coupon: string; pay: 'online' | 'cod'; total: number; to: Record<'email' | 'phone' | 'name' | 'line' | 'city' | 'state' | 'pin' | 'gstin', string> }
 export type Pay = { key: string; order_id: string; amount: number; currency: 'INR'; name: string; description: string; timeout: number; script: string; prefill: { name: string; email: string; contact: string } }
 /* already: an earlier press did go through, under this number. again: this try is used up, start a new one. coupon: what the code is worth now, or null when it is gone */
 export type Placed = { error?: string; coupon?: Coupon | null; again?: true; already?: string; no?: string; pay?: Pay }
@@ -56,10 +58,12 @@ export async function placeOrder(a: Ask): Promise<Placed> {
     const lines = a.lines.map(l => ({ slug: String(l.slug), colour: String(l.colour), size: Number(l.size), mat: String(l.mat), qty: Number(l.qty) }))
     if (lines.some(l => !colours.some(c => c.id === l.colour) || !Number.isInteger(l.size) || !Number.isInteger(l.qty))) return { error: DOWN }
     if (a.pay === 'online' && !payOn) return { error: 'Paying online is not switched on yet. Choose cash on delivery.' }
-    if (!await allow('order-ip', await visitor(), 30, 60) || !await allow('order', to.phone, 15, 60)) return { error: SLOW }
+    const here = await visitor(); if (!await allow('order-ip', here, 30, 60)) return { error: SLOW }
+    if (!await person(a.robot, 'checkout')) return { error: ROBOT }
+    if (!await allow('order', to.phone, 15, 60)) return { error: SLOW }
 
     const { data: { user } } = await (await writer('shop')).auth.getUser(), coupon = t(a.coupon, 16).toUpperCase(), all = office()
-    const { data: o, error } = await all.rpc('place_order', { p: { key_hash: hash(a.key), prev: a.prev ? hash(a.prev) : '', request: hash(JSON.stringify([lines, coupon, a.pay, a.total, to])), user_id: user?.id ?? null, pay: a.pay, coupon, total: a.total, lines, ...to } })
+    const { data: o, error } = await all.rpc('place_order', { p: { key_hash: hash(a.key), prev: a.prev ? hash(a.prev) : '', request: hash(JSON.stringify([lines, coupon, a.pay, a.total, to])), user_id: user?.id ?? null, visitor: here === 'unknown' ? '' : hash(process.env.SUPABASE_SECRET_KEY + here), pay: a.pay, coupon, total: a.total, lines, ...to } })
     if (error) {
       const is = (w: string) => error.message === w
       if (is('start_over')) return paidAfterAll()
@@ -67,6 +71,7 @@ export async function placeOrder(a: Ask): Promise<Placed> {
       if (is('price_changed')) { updateTag('products'); updateTag('rules'); return { error: 'A price changed while you were shopping. The total is up to date now. Check it, then try again.', ...(coupon && { coupon: await couponNow(coupon) }) } }
       if (is('coupon')) return { error: 'That coupon cannot be used for this order, so we took it off. Check the total, then try again.', coupon: null }
       if (is('cod_limit')) { updateTag('rules'); return { error: 'This order is too big for cash on delivery. Please pay online.' } }
+      if (is('never_paid')) return { error: 'Several payments were started and not finished today, so we cannot hold more pieces right now. Choose cash on delivery, or message us and we help.' }
       if (is('too_many')) return { error: a.pay === 'cod' ? 'There are 4 cash orders with this mobile or email that we still have to confirm. Pay online, or wait until we have confirmed them.' : 'There are 4 unpaid orders with this mobile or email. Pay for one of them, or try again in 20 minutes.' }
       throw error
     }
@@ -105,7 +110,7 @@ export async function findOrder(no: string, contact: string): Promise<{ error?: 
   try {
     const k = String(no).trim().toUpperCase(), c = tidy(contact); if (!okNo(k)) return { error: 'The order number starts with TX, like TX2001.' }
     if (!okEmail(c) && !okPhone(c)) return { error: 'Add the email or mobile number you ordered with.' }
-    if (!await allow('find-ip', await visitor(), 30, 10) || !await allow('find', k, 12, 60)) return { error: SLOW }
+    if (!await allow('find-ip', await visitor(), 30, 10) || !await allow('find', k + ' ' + await visitor(), 12, 60) || !await allow('find-who', okEmail(c) ? c : tidyPhone(c), 12, 60)) return { error: SLOW } // per person too, or somebody who knows a mobile number could try every order
     const o = await orderBy(k); if (!o || (o.email !== c && o.phone !== tidyPhone(c))) return { error: 'We cannot find an order with that number and that email or mobile.' }
     return { order: { ...view(o), ret: null, mayCancel: false, mayReturn: false } } // a return holds what they wrote and what we answered: only for the order link
   } catch (e) { console.error('findOrder', e); return { error: DOWN } }

@@ -49,6 +49,8 @@ export function toggleWish(slug: string) {
   if (state.member) saveWish(slug, on).then(ok => { if (!ok) save({ ...state, member: false }) }).catch(() => save({ ...state, member: false })) // joined again on the next account visit
 }
 export const setWish = (wish: string[], member: boolean) => save({ ...state, wish: wish.filter(w => product(w)), member })
+/* signing out, or "forget": the links to orders and requests open them without a password, so they go from this device too */
+export const forget = () => save({ ...state, orders: [], asks: [], now: null, wish: state.member ? [] : state.wish, member: false })
 export const setCoupon = (coupon: Coupon | null) => save({ ...state, coupon })
 export const secret = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
 /* the same secret is used until the order goes through, so pressing twice can never order twice */

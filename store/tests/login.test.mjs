@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, totp, wait } from './browser.mjs'
 const live = !process.env.DEV, db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } }); let rulesBefore = {}
-const wrong = c => String((Number(c) + 1) % 1e6).padStart(6, '0')
+const wrong = (c, by = 1) => String((Number(c) + by) % 10 ** c.length).padStart(c.length, '0') // emailed codes have 8 digits, the authenticator's 6
 const staleCookie = async p => { // makes the saved session look an hour old, without waiting an hour
   const parts = (await p.cookies()).filter(c => /^tx-/.test(c.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })), c = parts[0], s = JSON.parse(Buffer.from(parts.map(x => x.value).join('').replace('base64-', ''), 'base64url').toString())
   s.expires_at = Math.floor(Date.now() / 1000) - 10; const v = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url')
@@ -43,7 +43,7 @@ test('customer: an old session renews itself without signing out', async () => {
 test('customer: a customer session does not open the admin', async () => { await asha.go('/admin/orders'); assert.equal(await asha.js('return location.pathname'), '/admin/login'); await asha.sees('Shop admin') })
 test('admin: a stranger learns nothing', async () => {
   await helper.go('/admin/login'); await helper.type('input[type=email]', mail('stranger')); await helper.click('Send me a code'); await helper.sees('If this email has access'); await wait(700)
-  assert.equal((await (await fetch(`http://localhost:54324/api/v1/search?query=to:${mail('stranger')}`)).json()).messages.length, 0); await helper.type('input.code', '123456'); await helper.sees('wrong or too old')
+  assert.equal((await (await fetch(`http://localhost:54324/api/v1/search?query=to:${mail('stranger')}`)).json()).messages.length, 0); await helper.type('input.code', '12345678'); await helper.sees('wrong or too old')
 })
 test('admin: owner sets up the second step', async () => {
   await boss.go('/admin'); assert.equal(await boss.js('return location.pathname'), '/admin/login'); await boss.pic('4-admin-login'); await boss.type('input[type=email]', mail('boss')); await boss.click('Send me a code'); await boss.sees('If this email has access'); await boss.type('input.code', await codeFor(mail('boss')))
@@ -83,7 +83,7 @@ test('guest: buys without an account', async () => {
 })
 test('guessing codes is stopped after 6 tries, even with the right code', async () => {
   const p = await person(); await p.go('/account'); await p.type('input[type=email]', mail('target')); await p.click('Send me a code'); await p.sees('Check your email'); const c = await codeFor(mail('target'))
-  for (let i = 0; i < 6; i++) { await p.type('input.code', String((Number(c) + 7 + i) % 1e6).padStart(6, '0')); await p.until('document.querySelector(".err") && document.querySelector("input.code").value===""') ; await wait(60) } await p.type('input.code', c); await p.sees('Too many tries')
+  for (let i = 0; i < 6; i++) { await p.type('input.code', wrong(c, 7 + i)); await p.until('document.querySelector(".err") && document.querySelector("input.code").value===""') ; await wait(60) } await p.type('input.code', c); await p.sees('Too many tries')
 })
 test('customer: signs out; no page errors anywhere', async () => {
   await asha.go('/account#details'); await asha.sees('Sign out'); await asha.click('Sign out'); await asha.sees('Send me a code'); assert.equal((await asha.cookies()).filter(c => /^tx-/.test(c.name)).length, 0); assert.deepEqual([...asha.errors, ...boss.errors, ...helper.errors, ...guest.errors], [])

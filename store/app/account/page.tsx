@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import { MINE, reviewsFor, view, type Row } from '@/lib/server/orders'
 import { RQ, rqView, type RqRow } from '@/lib/server/requests'
 import { who } from '@/lib/server/supabase'
+import { hidden } from '@/lib/server/seo'
 import { Account } from './Account'
-export const metadata: Metadata = { title: 'Your account' }
+export const metadata: Metadata = { title: 'Your account', ...hidden }
 export default async function Page() {
   const s = await who('shop', '/account'); if (!s) return <Account me="" />
   const [p, a, o, w, r] = await Promise.all([s.db.from('profiles').select('name, phone').maybeSingle(), s.db.from('addresses').select('line, city, state, pin').eq('is_default', true).maybeSingle(),

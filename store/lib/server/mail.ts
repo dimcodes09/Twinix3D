@@ -12,7 +12,7 @@ import { office } from './supabase'
 
 const { SUPABASE_URL: db = '', RESEND_API_KEY: key, RESEND_URL: other, MAIL_FROM: from } = process.env
 const here = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/, local = here.test(db)
-const site = (process.env.SITE_URL ?? (local ? 'http://localhost:5190' : '')).replace(/\/$/, '')
+const site = (process.env.SITE_URL || (local ? 'http://localhost:5190' : '')).replace(/\/$/, '')
 /* With the database on this computer, everything lands in the test inbox (http://localhost:54324), never at a real address. RESEND_URL is a pretend Resend for our own tests. */
 const toInbox = local && !other
 export const mailOn = toInbox || !!(key && from && site && process.env.LINK_SECRET) // without the last one, no guest could open the links

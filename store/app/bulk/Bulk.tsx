@@ -5,6 +5,7 @@ import { dayRule, gstinRule, nameRule, pinRule } from '@/components/Address'
 import { Drop } from '@/components/Drop'
 import { Hush, useBack, Wrong } from '@/components/Form'
 import { useGo } from '@/components/L'
+import { Robot, type RobotApi } from '@/components/Robot'
 import { Shell } from '@/components/Shell'
 import { Shot } from '@/components/Shot'
 import { Spools } from '@/components/Spools'
@@ -19,7 +20,7 @@ import { keepAsk, priceOf, secret } from '@/lib/store'
 
 export function Bulk() {
   const [slug, setSlug] = useState(() => (product('ashta') ?? products()[0])?.slug ?? 'own'), [c, setC] = useState(() => product(slug)?.colour ?? 'rani'), [size, setSize] = useState(0), [mat, setMat] = useState<string>(() => product(slug)?.mats[0].id ?? 'pla'), [qty, setQty] = useState('50')
-  const [err, setErr] = useState(''), [before, setBefore] = useState(''), [sending, setSending] = useState(false), button = useBack(sending), key = useRef(''), lock = useRef(false), form = useRef<HTMLFormElement>(null), go = useGo(), home = onlyIn(settings)
+  const [err, setErr] = useState(''), [before, setBefore] = useState(''), [sending, setSending] = useState(false), button = useBack(sending), key = useRef(''), lock = useRef(false), robot = useRef<RobotApi>(null), form = useRef<HTMLFormElement>(null), go = useGo(), home = onlyIn(settings)
   const choose = (s: string) => { const x = product(s); setSlug(s); setErr(''); if (x) { setC(x.colour); setSize(0); setMat(x.mats[0].id) } }
   useEffect(() => { const s = location.hash.slice(1); if (product(s)) choose(s); fillIn(form.current) }, [])
   const p = product(slug), n = +qty || 0, tier = [...settings.bulk].reverse().find(b => n >= b.from), t = themeOf(p ?? {}, c), one = p ? priceOf(p, { size, mat }) : 0, each = Math.round(one * (1 - (tier?.off ?? 0) / 100))
@@ -30,7 +31,7 @@ export function Bulk() {
     setErr(bad); setBefore(''); if (bad) return
     lock.current = true; setSending(true); key.current ||= secret()
     const d = new FormData(f), v = (k: string) => String(d.get(k) ?? '')
-    const r = await sendRequest({ key: key.current, files: [], slug: p.slug, title: p.name, colour: c, exact: '', mat, size, sizeName: '', scale: 100, grams: null, qty: n, by: v('by'), notes: v('notes'), name: v('name'), phone: v('phone'), email: v('email'), pin: v('pin'), company: v('company'), gstin: v('gstin') }).catch((): Asked => ({ error: NET }))
+    const r = await sendRequest({ key: key.current, files: [], slug: p.slug, title: p.name, colour: c, exact: '', mat, size, sizeName: '', robot: await robot.current?.token() ?? '', scale: 100, grams: null, qty: n, by: v('by'), notes: v('notes'), name: v('name'), phone: v('phone'), email: v('email'), pin: v('pin'), company: v('company'), gstin: v('gstin') }).catch((): Asked => ({ error: NET }))
     if (r.no) { keepAsk(r.no, key.current); const at = `/request#${r.no}.${key.current}`; if (!r.changed) return go(at); setBefore(at) } else setErr(r.error ?? NET)
     lock.current = false; setSending(false)
   }
@@ -42,7 +43,7 @@ export function Bulk() {
           {p ? <><div className="crowd" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <Shot key={i} p={p} colour={c} eager />)}</div>
             <div className="tiers">{settings.bulk.map(b => <p key={b.from} className={tier === b ? 'on' : ''}><b>{b.off}% off</b>{b.from}+ pieces</p>)}</div></> : <Drop onFiles={async f => { await give(f); go('/custom#' + (n || 20)) }} title="Drop your design here" small="A 3D file, a photo or a sketch" />}
         </div>
-        <Hush say={sending ? 'Sending' : ''} />
+        <Hush say={sending ? 'Sending' : ''} /><Robot what="request" ref={robot} />
         <form className="form" ref={form} onSubmit={send} onChange={() => err && setErr('')} noValidate inert={sending}>
           <div><h1>Bulk orders</h1><p className="soft" style={{ marginTop: 14 }}>For gifts, events, shops and machine parts.</p></div>
           <div className="row"><label>What do you need?<select value={slug} onChange={e => choose(e.target.value)}>{products().map(x => <option key={x.slug} value={x.slug}>{x.name}, {x.what.toLowerCase()}</option>)}<option value="own">My own design</option></select></label><label>How many pieces?<input name="qty" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value.replace(/\D/g, '').slice(0, 5))} /></label></div>

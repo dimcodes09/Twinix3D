@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { homeOf, type Role } from '@/lib/roles'
-import { DOWN, maySend, mayTry, tidy } from '@/lib/server/codes'
+import { DOWN, justSent, maySend, mayTry, tidy } from '@/lib/server/codes'
 import { allow } from '@/lib/server/limit'
 import { office, post, writer } from '@/lib/server/supabase'
 
@@ -10,16 +10,16 @@ const isStaff = async (by: 'email' | 'user_id', v: string) => { const { data, er
 const note = (actor: string, email: string, action: string) => office().from('audit_log').insert({ actor, actor_email: email, action })
 
 /* Answers the same, and just as fast, whether or not the email has access. So it cannot be used to find out who works here. */
-export async function sendStaffCode(raw: string) {
+export async function sendStaffCode(raw: string, robot?: string) {
   try {
-    const email = tidy(raw), no = await maySend(email); if (no) return no
-    after(async () => { try { if (await isStaff('email', email)) { const { error } = await post().auth.signInWithOtp({ email, options: { shouldCreateUser: false } }); if (error) console.error('sendStaffCode', error.code) } } catch (e) { console.error('sendStaffCode', e) } })
+    const email = tidy(raw), no = await maySend(email, 'admin', robot); if (no) return no
+    after(async () => { try { if (await isStaff('email', email)) { const { error } = await post().auth.signInWithOtp({ email, options: { shouldCreateUser: false } }); if (error && !justSent(error)) console.error('sendStaffCode', error.code) } } catch (e) { console.error('sendStaffCode', e) } })
   } catch (e) { console.error('sendStaffCode', e); return DOWN }
 }
 export async function checkStaffCode(raw: string, code: string) {
   const wrong = 'That code is wrong or too old. Check it, or ask for a new one.'
   try {
-    const email = tidy(raw), no = await mayTry(email, code); if (no) return no
+    const email = tidy(raw), no = await mayTry(email, code, 'admin'); if (no) return no
     if (!await isStaff('email', email)) return wrong
     const { error } = await (await writer('admin')).auth.verifyOtp({ email, token: code, type: 'email' })
     if (error && (error.status ?? 500) >= 500) throw error

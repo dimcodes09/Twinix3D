@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { seeOrder } from '@/app/checkout/actions'
 import type { OrderView } from './orders'
 import { demoOrders } from './sample'
+import { isPreview } from './settings'
 /* reads the order named in the address: #TX2001.secret, or #TX2001 for a signed-in customer. undefined = still looking, null = not found */
 export function useOrder() {
   const [at, setAt] = useState<string>(), [o, setO] = useState<OrderView | null>(), [down, setDown] = useState(false), [n, again] = useState(0)
@@ -10,7 +11,7 @@ export function useOrder() {
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
     if (at === undefined) return; if (!at) return setO(x => x ?? null) // found by number and email: it stays when they come back to the tab
-    const [no, key] = at.split('.'), demo = demoOrders.find(x => x.no === at); if (demo) return setO(demo)
+    const [no, key] = at.split('.'), demo = isPreview && demoOrders.find(x => x.no === at); if (demo) return setO(demo)
     let on = true; seeOrder(no, key).then(x => { if (on) { setO(x); setDown(false) } }).catch(() => { if (on) setDown(true) }); return () => { on = false }
   }, [at, n])
   // back on this tab after a while: the order may have moved on

@@ -84,7 +84,7 @@ export function Editor({ id, old, rates }: { id: string; old?: Product & Saved; 
     return {
       id, seen: old?.seen ?? null, live: shown, name: f.name.trim(), what: f.what.trim(), about: f.about.trim(), cat: f.cat.trim(), price: num(f.price), was: f.was ? num(f.was) : null, tag: (f.tag || null) as Product['tag'], hero: f.hero, toOrder: mode !== 'stock', days: num(f.days) || (mode === 'stock' ? 1 : 0), grams: num(f.grams), hours: num(f.hours),
       colour: id2, light: f.light, plant: f.plant && shape, cost: f.cost ? num(f.cost) : null, hsn: f.hsn || null, gst: f.gst ? num(f.gst) : null, sizes: sizes.map(s => ({ name: s.name.trim(), mm: cm(s.cm), add: num(s.add) })), mats: chosen.map(m => ({ id: m.id, add: num(mats[m.id]!) })),
-      theme: old && same && pick === 0 && !themeTouched ? old.theme : t, shot: shape ? old?.shot ?? 'new' : null, model: shape ? old?.model ?? null : null, photos: photos.map(p => p.at ?? 'new'), original: shape ? old?.own?.original ?? null : null, originalName: shape ? old?.own?.original_name ?? null : null,
+      theme: old && same && pick === 0 && !themeTouched ? old.theme : t, shot: shape ? old?.shot ?? 'new' : null, model: shape ? old?.model ?? null : null, photos: photos.map(p => p.at ?? 'new'), share: old?.share ?? null, original: shape ? old?.own?.original ?? null : null, originalName: shape ? old?.own?.original_name ?? null : null,
       ready: mode === 'order' ? (old?.ready.length ? [] : null) : old && !stockTouched && JSON.stringify(sizes.map(s => s.name)) === JSON.stringify(old.sizes.map(s => s.name)) && old.mats.every(m => m.id in mats) ? null : stock.map(s => ({ colour: s.colour, size: sizes.findIndex(z => z.key === s.size), mat: s.mat, qty: num(s.qty) })),
     }
   }
@@ -106,7 +106,14 @@ export function Editor({ id, old, rates }: { id: string; old?: Product & Saved; 
       }
       const fresh = photos.filter(p => !p.at); if (fresh.length) setMsg('Saving photos…')
       const at = new Map<Photo, string>(); for (const p of fresh) { const n = `${home}photo-${tag()}`; await put('shop', n + '.webp', p.file!); at.set(p, '/files/' + n) }
-      d.photos = photos.map(p => p.at ?? at.get(p)!); setMsg('Saving…')
+      d.photos = photos.map(p => p.at ?? at.get(p)!)
+      /* the picture chats and Google show with a link. Drawn again when something in it changed; without it the product still saves */
+      if (!old?.share || d.name !== old.name || d.colour !== old.colour || d.shot !== old.shot || (!d.shot && d.photos[0] !== old.photos[0]) || d.plant !== old.plant || (d.theme ?? themeOf(d, d.colour)).bg !== themeOf(old, old.colour).bg) try {
+        setMsg('Making the picture for shared links…')
+        const { sharePictures } = await import('@/lib/share'), n = `${home}share-${tag()}`, s = await sharePictures({ name: d.name, hex: colour(d.colour).hex, theme: d.theme ?? themeOf(d, d.colour), ...(d.shot ? { shot: d.shot + '.webp', shine: d.shot + '-shine.webp', leaves: d.plant ? d.shot + '-leaves.webp' : null } : { photo: d.photos[0] ? d.photos[0] + '.webp' : null }) })
+        if (d.shot || d.photos[0]) { await Promise.all([put('shop', n + '.jpg', s.wide), put('shop', n + '-sq.jpg', s.square)]); d.share = '/files/' + n } else d.share = null
+      } catch (e) { console.warn('share picture', e); d.share = null }
+      setMsg('Saving…')
       const r = await saveProduct({ ...d, readyWas: old?.ready }); if (r.error) throw Error(r.error)
       setDirty(false); setMsg(''); setDone({ slug: r.slug!, live: shown }); scrollTo({ top: 0 })
     } catch (e) { setMsg(''); setBad(e instanceof Error && !/fetch|server|digest/i.test(e.message) ? e.message : 'That did not save. Your changes are still here, try again.') }
@@ -141,7 +148,7 @@ export function Editor({ id, old, rates }: { id: string; old?: Product & Saved; 
           {bad && <p className="err" role="alert">{bad}</p>}
           <div className="pair" style={{ justifyContent: 'start' }}><button type="button" className="btn press" disabled={busy} onClick={() => save(true)}>{busy ? msg || 'Working…' : old?.live ? 'Save changes' : 'Put it in the shop'}</button><button type="button" className="btn line press" disabled={busy} onClick={() => save(false)}>Save hidden</button></div>
         </div>
-        <div className="show" style={{ '--ink': t.ink, '--on': t.onInk, '--word': t.word } as React.CSSProperties}>
+        <div className="show" style={{ '--bg': t.bg, '--ink': t.ink, '--on': t.onInk, '--word': t.word } as React.CSSProperties}>
           <Sweep bg={t.bg} /><Word as="div" text={f.name.trim() || 'Product'} />
           {cover && (photos[0] ? <span className="shot flat"><img src={photos[0].url} alt="" width={800} height={800} /></span> : <p className="crowdnote">Your product shows up here.</p>)}
           <Viewer hide={cover} label={`Preview of ${f.name || 'your product'}`} onReady={async v => { view.current = v; if (!old || !(old.model || old.form)) return; const { shapeOf } = await import('@/lib/three/kit.js'); try { const g = await shapeOf(old, false); if (view.current === v && !model) v.show(g, { colour: live.current.real, lamp: live.current.light, leaves: live.current.plant }) } catch { setBad('The saved 3D model could not be loaded.') } }} onFail={() => setMsg('This device cannot show 3D. You can still add photos.')} />

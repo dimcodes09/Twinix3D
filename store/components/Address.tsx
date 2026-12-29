@@ -1,5 +1,5 @@
 import { dayWrong, filled, okGstin, okName, okPin, pinIn, states } from '@/lib/contact'
-import { settings } from '@/lib/settings'
+import { isPreview, settings } from '@/lib/settings'
 export type To = Partial<Record<'name' | 'line' | 'city' | 'state' | 'pin', string>>
 /* where an order goes: the same questions and the same answers at checkout and when a quote is accepted. home: the only state we may deliver to, or '' */
 export function Address({ me, home }: { me: To; home: string }) {
@@ -21,4 +21,4 @@ export const pinRule = (f: HTMLFormElement, home: string): Rule => [v => okPin(v
 export const dayRule = (f: HTMLFormElement): Rule => [v => !dayWrong(v), dayWrong(said(f, 'by'))]
 export const gstinRule: Rule = [v => !v.trim() || okGstin(v), 'Check your GSTIN. It has 15 letters and numbers. Leave it empty if you do not need it.']
 export const addressRules = (f: HTMLFormElement, home: string): Record<string, Rule> => ({ name: nameRule(f), pin: pinRule(f, home), address: [v => v.trim().length > 4, 'Add your house number and street.'], city: [filled, 'Add your city.'], state: [filled, 'Choose your state.'], gstin: gstinRule })
-export const TryNote = ({ practice }: { practice: boolean }) => <p className="note">This shop is still being built. {practice ? 'Payments are pretend, no money moves,' : 'Payments are in test mode, no money moves,'} and nothing is delivered.</p>
+export const TryNote = ({ practice }: { practice: boolean }) => isPreview && <p className="note">This shop is still being built. {practice ? 'Payments are pretend, no money moves,' : 'Payments are in test mode, no money moves,'} and nothing is delivered.</p>

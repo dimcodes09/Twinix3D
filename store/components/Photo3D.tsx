@@ -19,7 +19,7 @@ export function Photo3D({ photo, s, see, onMade, onMail, onClose }: { photo: { f
     <dialog ref={box} className="sheet into3d" aria-label="Turn your photo into 3D" onClose={onClose} onClick={e => { if (e.target === box.current && !busy) box.current?.close() }}>
       <div>
         <header><span /><button type="button" className="round press" aria-label="Close" onClick={() => box.current?.close()}><Icon name="close" /></button></header>
-        {!s.me ? <EmailThenCode title="First, your email" intro="We send you a 6-digit code. That way everybody gets a fair share of free 3D models. Your photo stays with you until the next step." send={sendCode} check={async (m, c) => { const bad = await checkCode(m, c); if (!bad) { onMail(m); await see() } return bad }} />
+        {!s.me ? <EmailThenCode title="First, your email" intro="We send you an 8-digit code. That way everybody gets a fair share of free 3D models. Your photo stays with you until the next step." send={sendCode} check={async (m, c) => { const bad = await checkCode(m, c); if (!bad) { onMail(m); await see() } return bad }} />
           : s.no && !busy ? <div className="form centre"><h1>Not right now</h1><p>{whyNot[s.no]}</p><button type="button" className="btn press" onClick={() => box.current?.close()}>Okay</button></div>
           : <form className="form centre" onSubmit={start} noValidate>
             <h1>Turn it into 3D</h1>

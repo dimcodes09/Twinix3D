@@ -1,3 +1,4 @@
+import { textOf } from '@/lib/server/body'
 import { record, settle } from '@/lib/server/orders'
 import { hookSigned } from '@/lib/server/razorpay'
 import { heard } from '@/lib/server/refunds'
@@ -5,8 +6,7 @@ import { office } from '@/lib/server/supabase'
 const say = (status: number, text: string) => new Response(text, { status, headers: { 'Cache-Control': 'no-store' } })
 /* Razorpay calls this when money arrives, even if the customer has closed the browser. It may call twice, late or out of order. Anything but a 2xx answer makes it try again. */
 export async function POST(req: Request) {
-  if (Number(req.headers.get('content-length') ?? 0) > 200_000) return say(413, 'Too big')
-  const raw = await req.text(); if (!hookSigned(raw, req.headers.get('x-razorpay-signature') ?? '')) return say(401, 'Wrong signature')
+  const raw = await textOf(req); if (raw === null) return say(413, 'Too big'); if (!hookSigned(raw, req.headers.get('x-razorpay-signature') ?? '')) return say(401, 'Wrong signature')
   let e; try { e = JSON.parse(raw) } catch { return say(400, 'Not JSON') }
   const p = e?.payload?.payment?.entity, f = e?.payload?.refund?.entity
   if (['refund.created', 'refund.processed', 'refund.failed'].includes(e?.event) && f) try {

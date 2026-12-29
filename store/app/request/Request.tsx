@@ -17,7 +17,7 @@ import { anyProduct, themeOf, vars } from '@/lib/products'
 import { lastDay, pieces, type RqFile, type RqQuote, type RqView } from '@/lib/requests'
 import { day } from '@/lib/when'
 import { inr, onlyIn, settings } from '@/lib/settings'
-import { keepAsk, keepOrder, saved, secret, useStore } from '@/lib/store'
+import { forget, keepAsk, keepOrder, saved, secret, useStore } from '@/lib/store'
 import { useRequest } from '@/lib/use-request'
 import { acceptQuote, mailLink, myDetails, writeRequest } from './actions'
 
@@ -81,7 +81,7 @@ function Find({ at }: { at: string }) {
       <label>Request number<input name="no" placeholder="RQ1001" defaultValue={at.split('.')[0]} autoCapitalize="characters" autoComplete="off" /></label><label>Email<input name="email" type="email" autoCapitalize="none" autoComplete="email" /></label>
       {say.bad && <p className="err" role="alert">{say.bad}</p>}{say.ok && <p className="note" role="status">If the two belong together, the link is on its way. Look in your spam folder too.</p>}
       <button className="btn press" aria-busy={busy}>Send me the link</button>
-      {asks.length > 0 && <p>Asked here: {asks.slice(0, 6).map((m, i) => <span key={m.no}>{i > 0 && ', '}<a className="link" href={'#' + refOf(m.no, m.key)}>{m.no}</a></span>)}</p>}
+      {asks.length > 0 && <p>Asked here: {asks.slice(0, 6).map((m, i) => <span key={m.no}>{i > 0 && ', '}<a className="link" href={'#' + refOf(m.no, m.key)}>{m.no}</a></span>)}. <button type="button" className="link" onClick={forget}>Forget them on this device</button></p>}
       <p className="soft">Nothing asked yet? Start on <L className="link" href="/custom">Make your own</L>.</p>
     </form></div></Shell>
   )

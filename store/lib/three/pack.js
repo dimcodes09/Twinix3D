@@ -1,7 +1,8 @@
 /* Our own small 3D file: positions in 16 bits, normals in 8, then squeezed by meshoptimizer.
    About 5 times smaller than the first version, and it never holds the original model's full detail. */
 import * as THREE from 'three'
-const MAGIC = 0x31585754 // "TWX1"
+import { build } from './build.js'
+import { MAGIC, unpackRaw } from './unpack.js'
 
 /* geometry in, bytes out. `most` = the most triangles to keep */
 export async function pack(g, most) {
@@ -54,12 +55,4 @@ function cornerNormals(pos, I, full) {
   return out
 }
 
-export async function unpack(bytes) {
-  const { MeshoptDecoder: D } = await import('meshoptimizer/decoder'); await D.ready
-  const h = new DataView(bytes); if (bytes.byteLength < 24 || h.getUint32(0, true) !== MAGIC) throw Error('not one of our models')
-  const nv = h.getUint32(4, true), ni = h.getUint32(8, true), K = h.getFloat32(12, true), vl = h.getUint32(16, true), il = h.getUint32(20, true)
-  const v = new Uint8Array(nv * 12), ix = new Uint8Array(ni * 4); D.decodeVertexBuffer(v, nv, 12, new Uint8Array(bytes, 24, vl)); D.decodeIndexBuffer(ix, ni, 4, new Uint8Array(bytes, 24 + vl, il))
-  const s = new Int16Array(v.buffer), p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), c = new Int8Array(v.buffer)
-  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { p[i * 3 + k] = s[i * 6 + k] / K; n[i * 4 + k] = c[i * 12 + 8 + k] }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(n, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix.buffer), 1)); g.computeBoundingBox(); return g
-}
+export async function unpack(bytes) { return build(await unpackRaw(bytes)) }

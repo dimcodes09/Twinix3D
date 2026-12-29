@@ -7,10 +7,13 @@ const { RAZORPAY_URL: other, RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret, R
 const here = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/
 /* practice: the pretend bank on this computer. It can never be used by a shop that is online. */
 export const practice = !!other
-export const payOn = !!(id && secret)
+/* Test keys belong to a closed shop: with them, anybody could "pay" a real order with Razorpay's public test card */
+const testKey = !isPreview && !other && !!id && !id.startsWith('rzp_live_')
+export const payOn = !!(id && secret) && !testKey
 function check() {
   if (other && !(here.test(other) && here.test(db ?? ''))) throw Error('RAZORPAY_URL is only for practice on one computer. Remove it.')
   if (isPreview && id?.startsWith('rzp_live_')) throw Error('Live Razorpay keys are blocked until launch. Use the test keys.')
+  if (testKey) throw Error('The shop is open, so it needs the live Razorpay keys. Test keys would let people order for nothing.')
   if (!payOn) throw Error('Razorpay keys are missing.')
 }
 export const keyId = id ?? '', script = other ? other + '/v1/checkout.js' : 'https://checkout.razorpay.com/v1/checkout.js'

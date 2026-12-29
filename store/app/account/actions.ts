@@ -1,20 +1,21 @@
 'use server'
 import { filled, okPhone, okPin, states, tidyPhone } from '@/lib/contact'
-import { DOWN, maySend, mayTry, tidy } from '@/lib/server/codes'
+import { DOWN, justSent, maySend, mayTry, tidy } from '@/lib/server/codes'
 import { post, writer } from '@/lib/server/supabase'
 
-export async function sendCode(raw: string) {
+export async function sendCode(raw: string, robot?: string) {
   try {
-    const email = tidy(raw), no = await maySend(email); if (no) return no
+    const email = tidy(raw), no = await maySend(email, 'shop', robot); if (no) return no
     const { error } = await post().auth.signInWithOtp({ email })
-    if (error?.code === 'over_email_send_rate_limit') return 'We just sent you a code. Wait a minute before asking for another.'
+    if (error && justSent(error)) return // the same answer as always, or this door would tell who has just asked at the other one
+    if (error?.code === 'over_email_send_rate_limit') return 'We cannot send more codes right now. Please try again in an hour. You can order without an account.'
     if (error?.code === 'email_address_invalid') return 'Check your email address.'
     if (error) throw error
   } catch (e) { console.error('sendCode', e); return DOWN }
 }
 export async function checkCode(raw: string, code: string) {
   try {
-    const email = tidy(raw), no = await mayTry(email, code); if (no) return no
+    const email = tidy(raw), no = await mayTry(email, code, 'shop'); if (no) return no
     const { error } = await (await writer('shop')).auth.verifyOtp({ email, token: code, type: 'email' })
     if (error && (error.status ?? 500) >= 500) throw error
     if (error) return 'That code is wrong or too old. Check it, or ask for a new one.'

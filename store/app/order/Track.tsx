@@ -14,8 +14,8 @@ import { lookOf, refOf, stepOf, type OrderView } from '@/lib/orders'
 import { themeOf, vars } from '@/lib/products'
 import { okRq } from '@/lib/requests'
 import { stages } from '@/lib/sample'
-import { inr } from '@/lib/settings'
-import { finish, useStore } from '@/lib/store'
+import { inr, isPreview } from '@/lib/settings'
+import { finish, forget, useStore } from '@/lib/store'
 import { useOrder } from '@/lib/use-order'
 import { day, timeOf } from '@/lib/when'
 
@@ -43,12 +43,12 @@ export function Track() {
   if (!o) {
     const mine = [...(now?.no ? [{ no: now.no, key: now.key }] : []), ...orders]
     return (
-      <Shell><div className="page"><form className="form centre" noValidate onSubmit={async e => { e.preventDefault(); if (busy) return; const d = new FormData(e.currentTarget), no = String(d.get('no')).trim().toUpperCase(); if (no === 'TX1038') { location.hash = no; return } if (okRq(no)) return go('/request#' + refOf(no, asks.find(a => a.no === no)?.key)); setBusy(true); setErr(''); const r = await findOrder(no, String(d.get('contact'))).catch(() => ({ error: 'We could not reach the shop. Check your internet and try again.', order: undefined })); setBusy(false); if (r.order) show(r.order); else setErr(r.error!) }}>
+      <Shell><div className="page"><form className="form centre" noValidate onSubmit={async e => { e.preventDefault(); if (busy) return; const d = new FormData(e.currentTarget), no = String(d.get('no')).trim().toUpperCase(); if (isPreview && no === 'TX1038') { location.hash = no; return } if (okRq(no)) return go('/request#' + refOf(no, asks.find(a => a.no === no)?.key)); setBusy(true); setErr(''); const r = await findOrder(no, String(d.get('contact'))).catch(() => ({ error: 'We could not reach the shop. Check your internet and try again.', order: undefined })); setBusy(false); if (r.order) show(r.order); else setErr(r.error!) }}>
         <h1>Track an order</h1>{at && <p className="note">That link does not open an order here. Look it up instead.</p>}
         <label>Order number<input name="no" placeholder="TX2001" autoCapitalize="characters" autoComplete="off" /></label><label>Email or mobile you ordered with<input name="contact" autoCapitalize="none" autoComplete="email" /></label>{err && <p className="err" role="alert">{err}</p>}<button className="btn press" aria-busy={busy}>Track it</button>
-        {mine.length > 0 && <p>Ordered here: {mine.slice(0, 6).map((m, i) => <span key={m.no}>{i > 0 && ', '}<a className="link" href={'#' + refOf(m.no, m.key)}>{m.no}</a></span>)}</p>}
+        {mine.length > 0 && <p>Ordered here: {mine.slice(0, 6).map((m, i) => <span key={m.no}>{i > 0 && ', '}<a className="link" href={'#' + refOf(m.no, m.key)}>{m.no}</a></span>)}. <button type="button" className="link" onClick={forget}>Forget them on this device</button></p>}
         <p>Asked for a price? <L className="link" href="/request">See your request</L></p>
-        <p className="soft">Or see the sample order <a className="link" href="#TX1038">TX1038</a>.</p>
+        {isPreview && <p className="soft">Or see the sample order <a className="link" href="#TX1038">TX1038</a>.</p>}
       </form></div></Shell>
     )
   }

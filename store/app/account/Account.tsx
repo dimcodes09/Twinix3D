@@ -12,7 +12,7 @@ import { product, themeOf, vars, wallThemes } from '@/lib/products'
 import { lastDay, pieces, rqCalled, type RqView } from '@/lib/requests'
 import { day } from '@/lib/when'
 import { inr } from '@/lib/settings'
-import { saved as device, setWish, useStore } from '@/lib/store'
+import { forget, saved as device, setWish, useStore } from '@/lib/store'
 import { checkCode, saveDetails, sendCode, signOut } from './actions'
 import { joinWish } from './wish'
 
@@ -62,7 +62,7 @@ export function Account({ me, details, orders = [], requests = [], saved: kept =
           <li key={r.no} className="card order" style={vars(themeOf(p, c))}><Shot p={p} colour={c} />
             <div><h3>{r.title}</h3><p className="soft">{r.no}, {day(r.at)}, {pieces(r.qty)}</p><p style={{ marginTop: 8 }}><span className="status">{r.turn === 'customer' && r.status !== 'quoted' ? 'We wrote back' : rqCalled(r)}</span>{q && <b className="num" style={{ marginLeft: 10 }}>{inr(q.total)}, until {lastDay(q.ends)}</b>}</p></div>
             <div style={{ display: 'grid', gap: 8, ['--ink' as string]: '#1c1420', ['--on' as string]: '#fff' }}><L className={'btn press' + (q ? '' : ' line')} href={'/request#' + r.no}>{q ? 'See the price' : 'Open'}</L></div></li>) })}</ul>}
-        {tab === 'details' && details && <DetailsForm me={me} details={details} onOut={async () => { await signOut(); setWish([], false); router.refresh() }} />}
+        {tab === 'details' && details && <DetailsForm me={me} details={details} onOut={async () => { await signOut(); forget(); router.refresh() }} />}
       </>}
     </div></Shell>
   )

@@ -1,7 +1,7 @@
 'use server'
 import { updateTag } from 'next/cache'
 import { revalidatePath } from 'next/cache'
-import { okEmail, okGstin, stateCode, states } from '@/lib/contact'
+import { okEmail, okGstin, plain, stateCode, states } from '@/lib/contact'
 import { roles, type Role } from '@/lib/roles'
 import { DOWN, tidy } from '@/lib/server/codes'
 import { needToAct } from '@/lib/server/staff'
@@ -22,12 +22,13 @@ export async function saveRules(r: Omit<Rules, keyof Business>) {
     updateTag('rules')
   } catch (e) { console.error('saveRules', e); return DOWN }
 }
-export type Business = Pick<Rules, 'legalName' | 'address' | 'state' | 'email' | 'gstin' | 'hsn' | 'gstRate'>
+export type Business = Pick<Rules, 'legalName' | 'address' | 'state' | 'email' | 'complaints' | 'gstin' | 'hsn' | 'gstRate'>
 export async function saveBusiness(b: Business) {
   try {
     const { db } = await needToAct('settings'), t = (v: unknown) => String(v ?? '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim()
-    const legal_name = t(b.legalName).replace(/\n/g, ' '), address = t(b.address), state = String(b.state), email = tidy(b.email), gstin = t(b.gstin).toUpperCase().replace(/\s/g, ''), hsn = t(b.hsn).replace(/\s/g, ''), gst_rate = b.gstRate
+    const legal_name = t(b.legalName).replace(/\n/g, ' '), address = t(b.address), state = String(b.state), email = tidy(b.email), complaints = plain(t(b.complaints)).replace(/\n/g, ' '), gstin = t(b.gstin).toUpperCase().replace(/\s/g, ''), hsn = t(b.hsn).replace(/\s/g, ''), gst_rate = b.gstRate
     if (legal_name.length > 100 || address.length > 240) return 'The name can have 100 letters and the address 240.'
+    if (complaints.length > 100) return 'The name and role for complaints can have 100 letters.'
     if (state && !states.includes(state)) return 'Choose your state.'
     if (email && !okEmail(email)) return 'Check the email address.'
     if (gstin && !okGstin(gstin)) return 'Check the GSTIN. Letter for letter, it does not add up.'
@@ -35,7 +36,7 @@ export async function saveBusiness(b: Business) {
     if (gstin && stateCode[state] !== gstin.slice(0, 2)) return `This GSTIN is not from ${state}. Its first two digits are the state it belongs to.`
     if (!/^\d{4}(\d\d){0,2}$/.test(hsn)) return 'An HSN code has 4, 6 or 8 digits.'
     if (!Number.isInteger(gst_rate) || gst_rate < 0 || gst_rate > 40) return 'The GST rate can be 0 to 40%.'
-    const { error, count } = await db.from('shop_settings').update({ legal_name, address, state, email, gstin, hsn, gst_rate }, { count: 'exact' }).eq('id', true)
+    const { error, count } = await db.from('shop_settings').update({ legal_name, address, state, email, complaints, gstin, hsn, gst_rate }, { count: 'exact' }).eq('id', true)
     if (error || count !== 1) throw error ?? Error('nothing saved')
     updateTag('rules')
   } catch (e) { console.error('saveBusiness', e); return DOWN }

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { settings } from '@/lib/settings'
+import { isPreview, settings } from '@/lib/settings'
 import { totals, useStore } from '@/lib/store'
 import { Icon } from './Icon'
 import { L } from './L'
@@ -34,7 +34,7 @@ export function Footer() {
         <nav aria-label="Help"><L href="/order">Track an order</L><L href="/help#delivery">Delivery</L><L href="/help#returns">Returns</L><L href="/help#contact">Contact</L></nav>
         <nav aria-label="Legal"><L href="/help#privacy">Privacy</L><L href="/help#terms">Terms</L><L href="/admin">Shop admin</L></nav>
       </div>
-      <p>Still being built. Products, prices and rules are samples. Nothing is sold, sent or charged.</p>
+      {isPreview && <p>Still being built. Products, prices and rules are samples. Nothing is sold, sent or charged.</p>}
     </footer>
   )
 }

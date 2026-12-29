@@ -7,6 +7,7 @@ import { Hush, useBack, Wrong } from '@/components/Form'
 import { useGo } from '@/components/L'
 import { Photo3D } from '@/components/Photo3D'
 import { Picked } from '@/components/Picked'
+import { Robot, type RobotApi } from '@/components/Robot'
 import { Shell } from '@/components/Shell'
 import { Spin, type SpinApi } from '@/components/Spin'
 import { Spools } from '@/components/Spools'
@@ -33,7 +34,7 @@ type Item = Up & { name: string; shape?: unknown; mm?: number[]; grams?: number 
 export function Custom() {
   const [list, setList] = useState<Item[]>([]), [on, setOn] = useState<Item | null>(null), [c, setC] = useState('jamun'), [mat, setMat] = useState('pla'), [scale, setScale] = useState(100), [qty, setQty] = useState('1')
   const [msg, setMsg] = useState(''), [err, setErr] = useState(''), [before, setBefore] = useState(''), [busy, setBusy] = useState(false), [sending, setSending] = useState(''), [none, setNone] = useState(false), button = useBack(!!sending)
-  const view = useRef<ViewerApi>(null), waiting = useRef<File[] | null>(null), flat = useRef(false), now = useRef(c), all = useRef(list), form = useRef<HTMLFormElement>(null), key = useRef(''), lock = useRef(false), reading = useRef(Promise.resolve()), turns = useRef(0), shot = useRef<{ of: Item; c: string; up: Up } | null>(null), spin = useRef<SpinApi | null>(null), go = useGo(), t = themeOf({}, c), home = onlyIn(settings)
+  const view = useRef<ViewerApi>(null), waiting = useRef<File[] | null>(null), flat = useRef(false), now = useRef(c), all = useRef(list), form = useRef<HTMLFormElement>(null), key = useRef(''), lock = useRef(false), robot = useRef<RobotApi>(null), reading = useRef(Promise.resolve()), turns = useRef(0), shot = useRef<{ of: Item; c: string; up: Up } | null>(null), spin = useRef<SpinApi | null>(null), go = useGo(), t = themeOf({}, c), home = onlyIn(settings)
   const keep = (l: Item[]) => { all.current = l; setList(l) }
   /* a photo that is being turned into 3D, or has been. The model stays on the server, this page only knows its measures */
   const { s: ai, see } = usePhoto3d(), [asking, setAsking] = useState(false), [made, setMade] = useState<{ of: Item; id: string } | null>(null), [tall, setTall] = useState(100), [flop, setFlop] = useState(false)
@@ -84,7 +85,7 @@ export function Custom() {
     const d = new FormData(f), v = (k: string) => String(d.get(k) ?? '')
     try {
       const files = await sendFiles(key.current, list, p => setSending(`Sending your files, ${p}%`), await look()); setSending('Sending')
-      const r = await sendRequest({ key: key.current, files, slug: '', title: main.name, colour: c, exact: v('match'), mat, size: 0, sizeName: mm ? `${mm.join(' × ')} mm` : v('tall'), scale: mm && !isSolid ? scale : 100, grams, ...(solid && { solid: solid.id, tall }), qty: +qty, by: v('by'), notes: v('notes'), name: v('name'), phone: v('phone'), email: v('email'), pin: v('pin'), company: v('company'), gstin: v('gstin') }).catch((): Asked => ({ error: NET }))
+      const r = await sendRequest({ key: key.current, robot: await robot.current?.token() ?? '', files, slug: '', title: main.name, colour: c, exact: v('match'), mat, size: 0, sizeName: mm ? `${mm.join(' × ')} mm` : v('tall'), scale: mm && !isSolid ? scale : 100, grams, ...(solid && { solid: solid.id, tall }), qty: +qty, by: v('by'), notes: v('notes'), name: v('name'), phone: v('phone'), email: v('email'), pin: v('pin'), company: v('company'), gstin: v('gstin') }).catch((): Asked => ({ error: NET }))
       if (r.files) { list.forEach(u => delete u.id); shot.current = null }
       if (r.solid) { setMade(null); see() }
       if (r.no) { keepAsk(r.no, key.current); const at = `/request#${r.no}.${key.current}`; if (!r.changed) return go(at); setBefore(at) } else setErr(r.error ?? NET)
@@ -102,7 +103,7 @@ export function Custom() {
           {!on && <Drop onFiles={load} title={busy ? 'Reading your file' : 'Drop a 3D file or a photo'} small={`STL, 3MF, OBJ, JPG or PNG. Up to ${MOST} files, 50 MB each`} bad={none ? 'Add a 3D file or a photo first.' : ''} />}
           {on && <div className="fileline"><p role="status">{on !== made?.of || !now3d ? on.file.name : now3d.status === 'failed' ? 'The AI could not make this one. Send us the photo as it is, and we make the model for you.' : solid ? flop ? 'Your model is ready, but its pictures did not load. Load the page again.' : 'Drag to turn it' : <><b>{now3d.status === 'waiting' && now3d.ahead ? `${now3d.ahead} before you` : now3d.status === 'drawing' ? 'Almost there' : 'Making your 3D model'}</b><br />One or two minutes. You can fill in the form meanwhile.</>}</p>{!sending && !busy && ai?.open && on.url && (!made || now3d?.status === 'failed') && <button type="button" className="btn press" onClick={() => setAsking(true)}>Turn it into 3D</button>}{!sending && on.shape != null && <button type="button" className="btn press" onClick={() => { shot.current = null; view.current?.turn() }}>Tip over</button>}</div>}
         </div>
-        <Hush say={sending} />
+        <Hush say={sending} /><Robot what="request" ref={robot} />
         {asking && ai && on?.url && <Photo3D photo={on} s={ai} see={see} onMade={id => { setFlop(false); spin.current = null; setMade({ of: on, id }) }} onMail={m => { const f = form.current?.elements.namedItem('email'); if (f instanceof HTMLInputElement && !f.value) f.value = m }} onClose={() => setAsking(false)} />}
         <form className="form" ref={form} onSubmit={send} onChange={() => err && setErr('')} noValidate inert={!!sending}>
           <div><h1>Make your own</h1><p className="soft" style={{ marginTop: 14 }}>No 3D file? A photo or a sketch is enough. {ai?.open ? 'Turn it into a 3D model right here, or let us design it for you.' : 'We can design it for you.'}</p></div>

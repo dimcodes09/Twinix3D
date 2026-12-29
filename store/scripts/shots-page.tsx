@@ -9,7 +9,7 @@ export default function Page() {
   return <><p id="msg">{msg}</p><div style={{ width: 700, height: 700, position: 'relative' }}><Viewer label="render" onReady={async v => {
     const { shapeOf } = await import('@/lib/three/kit.js'), send = (n: string, d: string) => fetch('http://127.0.0.1:5199/' + n, { method: 'POST', mode: 'no-cors', body: d })
     for (const p of starters) {
-      v.show(await shapeOf(p, false), { colour: '#ffffff', leaves: p.plant, print: false })
+      await v.show(await shapeOf(p, false), { colour: '#ffffff', leaves: p.plant, print: false })
       const s = v.shots(); await send(p.slug, s.shot); await send(p.slug + '-shine', s.shine); if (s.leaves) await send(p.slug + '-leaves', s.leaves)
       setMsg(p.slug)
     }

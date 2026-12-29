@@ -25,7 +25,9 @@
     "test:parcels": "node --env-file=.env.local --test tests/parcels.test.mjs",
     "test:photos": "node --env-file=.env.local --test tests/photos.test.mjs",
     "test:accounts": "node --env-file=.env.local --test tests/accounts.test.mjs",
-    "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs"
+    "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs",
+    "test:safety": "node --env-file=.env.local --test tests/safety.test.mjs",
+    "test:open": "node --env-file=.env.local scripts/open.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

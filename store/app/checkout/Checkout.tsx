@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Address, addressRules, TryNote } from '@/components/Address'
 import { Hush, useBack, Wrong } from '@/components/Form'
 import { L, useGo } from '@/components/L'
+import { Robot, type RobotApi } from '@/components/Robot'
 import { Shell } from '@/components/Shell'
 import { Summary } from '@/components/Summary'
 import { Unfinished } from '@/components/Unfinished'
@@ -17,13 +18,13 @@ import { confirmPayment, placeOrder, type Ask } from './actions'
 const NET = 'We could not reach the shop. Check your internet and press the button again. You cannot order twice by mistake.'
 type Me = Record<'email' | 'name' | 'phone' | 'line' | 'city' | 'state' | 'pin', string>
 export function Checkout({ me, online, practice }: { me: Me; online: boolean; practice: boolean }) {
-  const { bag, coupon } = useStore(), [want, setWant] = useState<'online' | 'cod'>(online ? 'online' : 'cod'), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [before, setBefore] = useState(''), lock = useRef(false), button = useBack(!!busy), go = useGo()
+  const { bag, coupon } = useStore(), [want, setWant] = useState<'online' | 'cod'>(online ? 'online' : 'cod'), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [before, setBefore] = useState(''), lock = useRef(false), robot = useRef<RobotApi>(null), button = useBack(!!busy), go = useGo()
   const cod = totals(bag, coupon, 'cod').total <= settings.codLimit, pay = want === 'cod' && !cod && online ? 'online' : want, s = totals(bag, coupon, pay), days = readyIn(bag), stuck = pay === 'cod' ? !cod : !online, home = onlyIn(settings)
 
   async function order(d: FormData) {
-    const v = (k: string) => String(d.get(k) ?? ''), ask = (key: string, prev?: string): Ask => ({ key, prev, lines: bag, coupon: s.off ? coupon!.code : '', pay, total: s.total, to: { email: v('email'), phone: v('phone'), name: v('name'), line: v('address'), city: v('city'), state: v('state'), pin: v('pin'), gstin: v('gstin') } })
-    let key = begin().key, r = await placeOrder(ask(key))
-    if (r.again) { const prev = key; key = begin(true).key; r = await placeOrder(ask(key, prev)); if (r.already) key = prev }
+    const v = (k: string) => String(d.get(k) ?? ''), ask = async (key: string, prev?: string): Promise<Ask> => ({ key, prev, robot: await robot.current?.token() ?? '', lines: bag, coupon: s.off ? coupon!.code : '', pay, total: s.total, to: { email: v('email'), phone: v('phone'), name: v('name'), line: v('address'), city: v('city'), state: v('state'), pin: v('pin'), gstin: v('gstin') } })
+    let key = begin().key, r = await placeOrder(await ask(key))
+    if (r.again) { const prev = key; key = begin(true).key; r = await placeOrder(await ask(key, prev)); if (r.already) key = prev }
     if (r.already) { finish({ key, no: r.already, lines: [] }); setBefore(refOf(r.already, key)); return } // the bag stays, in case they do want a second one
     if (r.coupon !== undefined) setCoupon(r.coupon)
     if (r.error || !r.no) return setErr(r.error ?? NET)
@@ -49,7 +50,7 @@ export function Checkout({ me, online, practice }: { me: Me; online: boolean; pr
     if (!left) { lock.current = false; setBusy('') }
   }
   return (
-    <Shell><div className="page"><h1>Checkout</h1><Unfinished />
+    <Shell><div className="page"><h1>Checkout</h1><Unfinished /><Robot what="checkout" ref={robot} />
       {!bag.length ? <div className="empty"><h2>{busy ? 'One moment' : 'Your bag is empty'}</h2>{!busy && <L className="btn press" href="/shop">Go to the shop</L>}</div> : (
         <div className="split">
           <form className="form" id="pay" onSubmit={submit} onChange={() => err && setErr("")} noValidate inert={!!busy}>

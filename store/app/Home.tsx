@@ -11,6 +11,7 @@ import { Tile } from '@/components/Tile'
 import { Toast } from '@/components/Toast'
 import { colour } from '@/lib/colours'
 import { give } from '@/lib/handoff'
+import { usePageColour } from '@/lib/page-colour'
 import { firstPick, has3d, product, products, soldOut, themeOf, vars, wallThemes, type Product } from '@/lib/products'
 import { inr } from '@/lib/settings'
 import { add } from '@/lib/store'
@@ -28,14 +29,14 @@ export function Home() { const [h] = useState(pickHome); return h.lead.length ? 
 function Full({ lead, best, bestThemes, fresh, freshThemes }: ReturnType<typeof pickHome>) {
   const [at, setAt] = useState({ i: 0, c: lead[0].colour }), [added, setAdded] = useState(0), [full, setFull] = useState(false), [flat, setFlat] = useState(false), [on, setOn] = useState(false), [still, setStill] = useState(true) // still: the picture, faded out once the first layers are drawn
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), wall = useRef<HTMLDivElement>(null), path = useRef<SVGPathElement>(null), engine = useRef<Engine>(null), busy = useRef(false), now = useRef(at)
-  const go = useGo(), p = lead[at.i], t = themeOf(p, at.c)
+  const go = useGo(), p = lead[at.i], t = themeOf(p, at.c); usePageColour(t.bg)
 
   useEffect(() => {
     let off = false, e: Engine | undefined
     import('@/lib/three/home.js').then(async m => {
       if (off) return
       const tiles = [...wall.current!.children].map((el, i) => ({ el, item: best[i], hex: colour(best[i].colour).hex }))
-      e = engine.current = m.createHome({ canvas: canvas.current!, stage: stage.current!, tiles, onShown: () => { if (!off) setOn(true) } }) as Engine
+      e = await m.createHome({ canvas: canvas.current!, stage: stage.current!, tiles, gone: () => off, onShown: () => { if (!off) setOn(true) } }) as Engine; if (off) return e.destroy(); engine.current = e
       const first = now.current // the visitor may have moved on while this was loading
       await e.enter(lead[first.i], colour(first.c).hex); if (off) return
       if (now.current.i === first.i) e.colour(colour(now.current.c).hex)
@@ -68,8 +69,9 @@ function Full({ lead, best, bestThemes, fresh, freshThemes }: ReturnType<typeof 
     <Shell over late style={{ ...vars(t), '--fil': colour(at.c).hex } as React.CSSProperties}>
       <canvas id="gl" ref={canvas} aria-hidden="true" />
       <section className="hero" aria-label="Featured product">
-        <Sweep bg={t.bg} /><Word text={p.name} />
-        {(flat || still) && <div aria-hidden={on} onTransitionEnd={e => { if (e.target === e.currentTarget) setStill(false) }} style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', opacity: on ? 0 : 1, transition: 'opacity 500ms ease' }}><Shot p={p} colour={at.c} className="still" eager /></div>}
+        <Sweep bg={t.bg} /><Word text={p.name} as="div" />
+        <h1 className="say">3D printed things, in the colour you pick.</h1>
+        {(flat || still) && <div className={'stillbox' + (on ? ' off' : '')} aria-hidden={on} onTransitionEnd={e => { if (e.target === e.currentTarget) setStill(false) }}><Shot p={p} colour={at.c} className="still" eager /></div>}
         <div className="stage" ref={stage} />
         <div className="arrows"><button type="button" className="press" onClick={() => step(-1)} aria-label="Previous product"><Icon name="left" /></button><button type="button" className="press" onClick={() => step(1)} aria-label="Next product"><Icon name="right" /></button></div>
         <div className="dock">
