@@ -200,7 +200,7 @@ To ring a timer while `npm run cloud` runs: `curl "http://localhost:5198/cdn-cgi
 
 - **Free address.** With `SITE_URL=https://your-name.pages.dev` the shop itself has no address. Visitors come through a small front door (`front/`), which also hands out the pictures and styles, so those do not count towards the free plan's 100,000 visits a day.
 - **Your own domain.** Put it in `SITE_URL` once Cloudflare looks after the domain. The front door is then left out.
-- **Database first.** After a new file in `supabase/migrations`, run `npx supabase db push --db-url <DATABASE_URL>` before `npm run online`.
+- **Database first.** After a new file in `supabase/migrations`, run `npx supabase db push --remote=<DATABASE_URL>` before `npm run online`.
 - **What the free plan means.** Finished pages wait in Cloudflare's key-value store, at most 1,000 changes a day, and every visit may use 10 milliseconds of computing. That is enough to show the shop and add products. Take the paid plan before you open for orders.
 
 To try the front door on this computer: `npm run cloud -- front`.
