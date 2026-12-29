@@ -12,6 +12,8 @@
     "maker": "node scripts/maker.mjs",
     "bank": "node --env-file=.env.local scripts/bank.mjs",
     "db:stop": "supabase stop",
+    "backup": "node --env-file=.env.local scripts/backup.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "owner": "node --env-file=.env.local scripts/owner.mjs",
     "test:security": "node --env-file=.env.local --test tests/security.test.mjs",
     "test:login": "node --env-file=.env.local --test tests/login.test.mjs",
@@ -27,7 +29,8 @@
     "test:accounts": "node --env-file=.env.local --test tests/accounts.test.mjs",
     "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs",
     "test:safety": "node --env-file=.env.local --test tests/safety.test.mjs",
-    "test:open": "node --env-file=.env.local scripts/open.mjs"
+    "test:open": "node --env-file=.env.local scripts/open.mjs",
+    "test:launch": "node --env-file=.env.local --test tests/launch.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

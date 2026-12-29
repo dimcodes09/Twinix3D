@@ -26,6 +26,9 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:ui` | Small comforts that break without anybody noticing, in Chrome: the chat button, scrolling, sharing. Same needs |
 | `npm run test:safety` | Too many tries, huge or false files, forged addresses, late payments. Same needs, with the practice bank closed |
 | `npm run test:open` | Makes a copy of the shop, opens it as on the first day, and checks what Google, customers and robots get. Takes its own place, so nothing here changes |
+| `npm run test:launch` | Checks the two commands below |
+| `npm run backup` | Saves the database and the shop's own files. Add `-- check` to prove that the newest copy works |
+| `npm run check:live` | Says what is still missing before the shop may open |
 
 Sign-in codes are not really emailed on this computer. They arrive in the test inbox at http://localhost:54324.
 
@@ -168,5 +171,30 @@ Once the shop is online:
 1. Make a Resend account and add your own domain there. Resend shows which records to add where you bought the domain.
 2. Set `RESEND_API_KEY`, `MAIL_FROM` (an address on that domain), `SITE_URL` and `LINK_SECRET` (any long random text, for the private links to orders and requests) on the server. If one is missing, no email goes out and the Orders page says so.
 3. Let a timer send a POST to `/mail/send` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`. Most emails go out at once. The timer sends the ones that failed the first time.
+
+## Copies of the data
+
+`npm run backup` writes to `../backups/daily`, once `.env.live` has `DATABASE_URL` from the online shop, otherwise from this computer. It keeps the newest 30. Do it every day, and `npm run backup -- check` once a month: it builds an empty shop, puts the copy in and counts every table.
+
+The copies hold names, addresses and phone numbers. Keep this computer locked and encrypted (FileVault), and never put them online. Nobody can sign in with what is inside. Photos and files from customers are left out, because we promise to delete those.
+
+If the online database is ever lost: make a new Supabase project, run `npx supabase db push --db-url <its address>`, put the new project's address and keys in `.env.live`, then run `RESTORE_URL=<its address> RESTORE_FILES=yes npm run backup -- restore`. That brings back the data, the pictures and the 3D files. It refuses a database that is in use.
+
+## Opening day
+
+Do these in order. `npm run check:live` tells you which are left.
+
+1. **Database.** Make a Supabase project in Mumbai. Run `npx supabase link`, `npx supabase db push` and `npx supabase config push`. Before the last one, change `supabase/config.jsonc`: your own address in place of `localhost`, `token_verifications` 30 and `token_refresh` 150. The large numbers there are for tests on this computer. Under Authentication, set your own email sender (Resend, SMTP), because the built-in one sends only 2 emails an hour, and under Rate Limits switch on IP address forwarding. Start empty: no test orders, because invoice numbers may not have gaps.
+2. **Settings for the server.** Copy `.env.example` to `.env.live` and fill it in. Make every secret new. Nothing from `.env.local` may be used again.
+3. **Robot check.** Make a Turnstile widget in Cloudflare for your domain and set both keys. It guards checkout, requests and sign-in codes.
+4. **Razorpay.** Finish KYC and make live keys. Add the webhook with a new secret and delete the one from the tests. Ask for the highest amount of one payment. Allow only `your-site` as the website.
+5. **Emails and parcels.** See above.
+6. **Your business.** Fill in Settings, with the person who answers complaints. Replace the four guesses under Accounts, My costs. Count your spools at Stock. Add your own products and hide the samples.
+7. **Rules.** A CA or lawyer reads the Help page: returns, privacy, terms.
+8. **Hosting.** Cloudflare Workers with `@opennextjs/cloudflare`. Neither it nor `wrangler` is installed yet. It needs a store for finished pages and one for their tags, because every sale refreshes the stock on the product pages. Try that first: sell the last piece and see the page say so. `public/_headers` is ready. Build with the live settings, on a computer or service that has no `.env.local`. Serve the shop only through your domain: switch off the free test address and preview addresses, or limits on tries can be walked around.
+9. **Timers.** Send a POST with `Authorization: Bearer <CRON_SECRET>` to `/mail/send` every 5 minutes, `/pay/check` every hour and, once photo to 3D is open, `/custom/photo/work` every minute.
+10. **Try it.** Send a 50 MB file with a request, three at the same time. Look at the shop on a real iPhone and a low-cost Android.
+11. **Open.** Set `NEXT_PUBLIC_SHOP_OPEN=yes`, build, and run `npm run check:live` until nothing is missing.
+12. **One real order.** Buy something small, check the email, the invoice and Accounts, then refund it. Run `npm run backup` and its check.
 
 `.env.local` and `.env.live` hold the keys. Never share them or put them online.
