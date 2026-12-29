@@ -1,0 +1,23 @@
+{
+  // How the shop runs on Cloudflare. "npm run cloud" runs it the same way on this computer. No secrets in here: this file is public.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "twinix-store",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // only through our own domain: the free test addresses would let people walk around the robot check and the limits
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true, // the settings typed in at Cloudflare stay when a new version goes up
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "twinix-store" }],
+  // finished pages, which of them are out of date, and who makes them again
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "twinix-store-pages" }],
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "twinix-store-tags", "database_id": "made-at-launch" }],
+  "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  // the timers, see worker.mjs
+  "triggers": { "crons": ["*/5 * * * *", "7 * * * *", "* * * * *"] },
+  // errors are kept, visits are not: they hold customers' internet addresses
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } }
+}

@@ -1,20 +1,25 @@
 /* npm run test:safety   (needs "npm run db", then "npm run build" and "npm start")
    What strangers may try: guessing sign-in codes, locking somebody out, walking through orders, sending files that hurt, and messages that never end. Each visitor here gets an address of their own. */
 import { unbook } from './books.mjs'
+import { createClient } from '@supabase/supabase-js'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { deflateSync } from 'node:zlib'
 import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, wait } from './browser.mjs'
 const key = process.env.SUPABASE_SECRET_KEY, n = parseInt(run, 16), ip = i => `198.51.${n % 250}.${i}`, print = s => createHmac('sha256', key).update(s).digest('hex').slice(0, 32), wrong = c => String((Number(c) + 1) % 1e8).padStart(8, '0')
-const at = (p, i) => p.cdp('Network.setExtraHTTPHeaders', { headers: { 'x-forwarded-for': ip(i) } }), kept = p => p.js('return JSON.parse(localStorage.getItem("twinix-1") || "{}")')
+/* the address, as our own server hears it and as Cloudflare says it. Each listens only to its own */
+const from = i => ({ 'x-forwarded-for': ip(i), 'cf-connecting-ip': ip(i) })
+const at = (p, i) => p.cdp('Network.setExtraHTTPHeaders', { headers: from(i) }), kept = p => p.js('return JSON.parse(localStorage.getItem("twinix-1") || "{}")')
 /* the same request as from the page, with other contents and from another address */
-const again = async (post, args, i, path) => { const h = Object.fromEntries(Object.entries(post.headers).map(([k, v]) => [k.toLowerCase(), v])), r = await fetch(site + path, { method: 'POST', body: JSON.stringify(args), headers: { 'content-type': 'text/plain;charset=UTF-8', 'next-action': h['next-action'], accept: 'text/x-component', origin: site, 'x-forwarded-for': ip(i) } }); return r.text() }
+const again = async (post, args, i, path) => { const h = Object.fromEntries(Object.entries(post.headers).map(([k, v]) => [k.toLowerCase(), v])), r = await fetch(site + path, { method: 'POST', body: JSON.stringify(args), headers: { 'content-type': 'text/plain;charset=UTF-8', 'next-action': h['next-action'], accept: 'text/x-component', origin: site, ...from(i) } }); return r.text() }
 const chunk = Buffer.alloc(16 * 1024, 'M'), png = (w, h) => { const b = Buffer.alloc(25); b.write('\x89PNG\r\n\x1a\n', 0, 'latin1'); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); b[24] = 8; return Buffer.concat([b, deflateSync(Buffer.alloc(2000))]) }
-const put = async (name, body, i = 9) => { const t = performance.now(), r = await fetch(site + '/request/files', { method: 'PUT', body, headers: { origin: site, 'x-key': randomBytes(16).toString('hex'), 'x-name': name, 'x-forwarded-for': ip(i) } }); return { status: r.status, say: await r.text(), ms: performance.now() - t } }
+const put = async (name, body, i = 9) => { const t = performance.now(), r = await fetch(site + '/request/files', { method: 'PUT', body, headers: { origin: site, 'x-key': randomBytes(16).toString('hex'), 'x-name': name, ...from(i) } }); return { status: r.status, say: await r.text(), ms: performance.now() - t } }
 let me, spy
 before(async () => { await openChrome(); [me, spy] = await Promise.all([person(390), person()]); await Promise.all([at(me, 1), at(spy, 2)]) })
-after(async () => { await closeChrome(); unbook(sql, run); sql(`delete from public.orders where email like '%-${run}@test.example'; delete from public.quote_files where request_id is null and return_id is null and name like '${run}%'; delete from auth.users where email like '%-${run}@test.example'`) })
+after(async () => {
+  await closeChrome(); const ids = sql(`select 'r/' || id from public.quote_files where request_id is null and return_id is null and name like '${run}%'`).split('\n').filter(Boolean); if (ids.length) await createClient(process.env.SUPABASE_URL, key, { auth: { persistSession: false } }).storage.from('requests').remove(ids)
+  unbook(sql, run); sql(`delete from public.orders where email like '%-${run}@test.example'; delete from public.quote_files where request_id is null and return_id is null and name like '${run}%'; delete from auth.users where email like '%-${run}@test.example'`) })
 
 test('every page says what a browser may load, and that nobody may frame it', async () => {
   for (const p of ['/', '/shop', '/checkout', '/account', '/admin/login', '/help', '/request/files', '/nothing-here']) {
@@ -40,7 +45,7 @@ test('a stranger who asks for codes all day does not lock the real person out', 
 })
 test('too many renewals in one network: nobody is signed out by it', async () => {
   const parts = (await me.cookies()).filter(c => /^tx-/.test(c.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })), s = JSON.parse(Buffer.from(parts.map(x => x.value).join('').replace('base64-', ''), 'base64url').toString()); s.expires_at = Math.floor(Date.now() / 1000) - 10
-  const v = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), size = Math.ceil(v.length / parts.length), cookie = parts.map((c, i) => `${c.name}=${v.slice(i * size, (i + 1) * size)}`).join('; '), ask = () => fetch(site + '/account/refresh?to=/account', { redirect: 'manual', headers: { cookie, 'x-forwarded-for': ip(4) } }), row = `renew-ip:${print(ip(4))}`
+  const v = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), size = Math.ceil(v.length / parts.length), cookie = parts.map((c, i) => `${c.name}=${v.slice(i * size, (i + 1) * size)}`).join('; '), ask = () => fetch(site + '/account/refresh?to=/account', { redirect: 'manual', headers: { cookie, ...from(4) } }), row = `renew-ip:${print(ip(4))}`
   sql(`insert into private.attempts (key, hits, resets_at) values ('${row}', 9999, now() + interval '5 minutes')`); const no = await ask(); assert.equal(no.status, 503); assert.equal(no.headers.getSetCookie().filter(c => c.startsWith('tx-')).length, 0, 'the session was thrown away')
   sql(`delete from private.attempts where key = '${row}'`); const ok = await ask(); assert.equal(ok.status, 307); assert.ok(ok.headers.getSetCookie().some(c => c.startsWith('tx-shop') && !/max-age=0/i.test(c)), 'was not renewed afterwards')
 })

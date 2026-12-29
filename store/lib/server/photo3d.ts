@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHmac } from 'node:crypto'
 import type { PhotoState } from '@/lib/solid'
+import { onCloudflare } from './address'
 import { make, makerOn, NotMade, practice, shared } from './maker'
 import { draw, pack, readGlb } from './solid'
 import { office } from './supabase'
@@ -35,7 +36,8 @@ export async function workPhotos() {
     } catch (e) { console.error('photo to 3D', id, String(e)); const mine = e instanceof NotMade; await step({ status: 'failed', problem: mine || String(e).includes('model:') ? String((e as Error).message) : 'our side', again: mine ? e.again : true }) }
   }
 }
-export const photosSoon = () => workPhotos().catch(e => console.error('workPhotos', e))
+/* Right after an answer. Cloudflare stops such work after 30 seconds, and a real photo takes longer: it would be lost halfway and cost the customer a try. There the timer does it, within a minute */
+export const photosSoon = async () => { if (!onCloudflare || practice) await workPhotos().catch(e => console.error('workPhotos', e)) }
 
 /* deletes what nobody needs any more: photo, model and pictures. The database says which */
 export async function tidyPhotos(max: number) {

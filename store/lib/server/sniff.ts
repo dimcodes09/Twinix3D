@@ -35,11 +35,11 @@ export async function peek(body: ReadableStream<Uint8Array>, want: number) {
   const first = Buffer.concat(got)
   return { first, all: new ReadableStream<Uint8Array>({ start(c) { if (first.length) c.enqueue(first); if (end) c.close() }, async pull(c) { const x = await r.read(); if (x.done) c.close(); else c.enqueue(x.value) }, cancel: e => r.cancel(e) }) }
 }
-/* lets a stream through, but breaks it off when it is too long or the words never came. Nothing is saved then */
+/* lets a stream through, but breaks it off when it is too long or the words never came. Ask why() afterwards: not every server tells the receiver that the file was broken off, and then it was saved */
 export function guard(most: number, must?: string) {
-  let n = 0, seen = !must, tail = Buffer.alloc(0)
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(b, c) { n += b.length; if (n > most) throw Error('too_big'); if (!seen) { const x = Buffer.concat([tail, b]); seen = x.includes(must!); tail = x.subarray(-must!.length) } c.enqueue(b) },
-    flush() { if (!seen) throw Error('wrong_file') },
-  })
+  let n = 0, seen = !must, tail = Buffer.alloc(0), why = ''; const stop = (w: string) => { why = w; return Error(w) }
+  return { why: () => why, through: new TransformStream<Uint8Array, Uint8Array>({
+    transform(b, c) { n += b.length; if (n > most) throw stop('too_big'); if (!seen) { const x = Buffer.concat([tail, b]); seen = x.includes(must!); tail = x.subarray(-must!.length) } c.enqueue(b) },
+    flush() { if (!seen) throw stop('wrong_file') },
+  }) }
 }

@@ -27,6 +27,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:safety` | Too many tries, huge or false files, forged addresses, late payments. Same needs, with the practice bank closed |
 | `npm run test:open` | Makes a copy of the shop, opens it as on the first day, and checks what Google, customers and robots get. Takes its own place, so nothing here changes |
 | `npm run test:launch` | Checks the two commands below |
+| `npm run cloud` | Builds a copy of the shop for Cloudflare and runs it on Cloudflare's own engine at http://localhost:5198. Nothing goes online. To test it: `SITE=http://localhost:5198 npm run test:checkout` |
 | `npm run backup` | Saves the database and the shop's own files. Add `-- check` to prove that the newest copy works |
 | `npm run check:live` | Says what is still missing before the shop may open |
 
@@ -180,6 +181,17 @@ The copies hold names, addresses and phone numbers. Keep this computer locked an
 
 If the online database is ever lost: make a new Supabase project, run `npx supabase db push --db-url <its address>`, put the new project's address and keys in `.env.live`, then run `RESTORE_URL=<its address> RESTORE_FILES=yes npm run backup -- restore`. That brings back the data, the pictures and the 3D files. It refuses a database that is in use.
 
+## On Cloudflare
+
+`npm run build` and `npm start` stay the normal way on this computer. For Cloudflare the same shop is packed differently, and four things are worth knowing:
+
+- **Finished pages** are kept for five minutes. A sale or a change in the admin marks them as old, and the next visitor gets a new one. `open-next.config.ts` says where they are kept.
+- **Memory is small** (128 MB). So files that customers send and get go through the server piece by piece: `worker.mjs` and `lib/server/body.ts`. Anything else over 9 MB is refused. A new page that takes large files needs its address in `worker.mjs`.
+- **Visitors' addresses** come from Cloudflare itself (`lib/server/address.ts`), not from anything a visitor can write.
+- **Work after an answer** may last 30 seconds. Longer work, like photo to 3D, is done by the timer.
+
+To ring a timer while `npm run cloud` runs: `curl "http://localhost:5198/cdn-cgi/handler/scheduled?cron=7+*+*+*+*"`. The last line of its output says what happened. `test:delivery` fails there in one place, because it starts a second, normal copy of the shop that hears nothing from the first.
+
 ## Opening day
 
 Do these in order. `npm run check:live` tells you which are left.
@@ -191,9 +203,13 @@ Do these in order. `npm run check:live` tells you which are left.
 5. **Emails and parcels.** See above.
 6. **Your business.** Fill in Settings, with the person who answers complaints. Replace the four guesses under Accounts, My costs. Count your spools at Stock. Add your own products and hide the samples.
 7. **Rules.** A CA or lawyer reads the Help page: returns, privacy, terms.
-8. **Hosting.** Cloudflare Workers with `@opennextjs/cloudflare`. Neither it nor `wrangler` is installed yet. It needs a store for finished pages and one for their tags, because every sale refreshes the stock on the product pages. Try that first: sell the last piece and see the page say so. `public/_headers` is ready. Build with the live settings, on a computer or service that has no `.env.local`. Serve the shop only through your domain: switch off the free test address and preview addresses, or limits on tries can be walked around.
-9. **Timers.** Send a POST with `Authorization: Bearer <CRON_SECRET>` to `/mail/send` every 5 minutes, `/pay/check` every hour and, once photo to 3D is open, `/custom/photo/work` every minute.
-10. **Try it.** Send a 50 MB file with a request, three at the same time. Look at the shop on a real iPhone and a low-cost Android.
+8. **Hosting.** Cloudflare Workers, paid plan. `npm run cloud` already runs the shop on the same engine here, and the test suites pass on it. What is left needs your account:
+   - Sign in with `npx wrangler login`. Make the two stores near India: `npx wrangler r2 bucket create twinix-store-pages --location apac` and `npx wrangler d1 create twinix-store-tags --location apac`. Put the id that the second one shows into `wrangler.jsonc` as `database_id`, and add your domain there: `"routes": [{ "pattern": "your-shop.in", "custom_domain": true }]`.
+   - Save every line of `.env.live` as a secret of the Worker, except `DATABASE_URL`, which stays on your computer.
+   - Build in a fresh copy of this folder, never in this one: the tool packs every `.env` file it finds into the shop. In the copy, with `.env.live` outside it: `node --env-file=../.env.live node_modules/@opennextjs/cloudflare/dist/cli/index.js build`, then the same with `deploy`.
+   - Leave `workers_dev` and `preview_urls` off. At a second address people could walk around the limits on tries.
+9. **Timers.** They are part of the shop (`wrangler.jsonc` and `worker.mjs`) and start by themselves: emails every 5 minutes, payments, refunds, parcels and old files every hour, photo to 3D every minute. Look at Cloudflare, Workers, your shop, Logs: each says what it did. Without Cloudflare, send a POST with `Authorization: Bearer <CRON_SECRET>` to `/mail/send`, `/pay/check` and `/custom/photo/work`.
+10. **Try it.** Sell the last piece of something and see the page say so. Send a 50 MB file with a request, three at the same time. Look at the shop on a real iPhone and a low-cost Android.
 11. **Open.** Set `NEXT_PUBLIC_SHOP_OPEN=yes`, build, and run `npm run check:live` until nothing is missing.
 12. **One real order.** Buy something small, check the email, the invoice and Accounts, then refund it. Run `npm run backup` and its check.
 

@@ -14,7 +14,7 @@ type File = { path?: string; url?: string }
 export async function make(photo: Blob, name: string): Promise<Uint8Array> {
   if (!at || !makerOn) throw new NotMade('not set up', false)
   const base = at.origin, stop = AbortSignal.timeout(5 * 60_000), auth: Record<string, string> = here ? {} : { Authorization: 'Bearer ' + key }
-  const ask = async (to: string, o: RequestInit = {}) => { const r = await fetch(to, { ...o, headers: { ...auth, ...o.headers }, signal: stop, cache: 'no-store', redirect: 'error' }); if (r.status === 429) throw new NotMade('quota', false); if (!r.ok) throw new NotMade(`${new URL(to).pathname.split('/').pop()} said ${r.status}`); return r }
+  const ask = async (to: string, o: RequestInit = {}) => { const r = await fetch(to, { ...o, headers: { ...auth, ...o.headers }, signal: stop, cache: 'no-store', redirect: 'manual' }); if (r.status === 429) throw new NotMade('quota', false); if (!r.ok) throw new NotMade(`${new URL(to).pathname.split('/').pop()} said ${r.status}`); return r }
   const c = await (await ask(base + '/config')).json() as { api_prefix?: string; dependencies: { id: number; api_name?: string }[] }, api = base + (c.api_prefix ?? ''), fn = c.dependencies.find(d => d.api_name === 'generate')?.id; if (fn === undefined) throw new NotMade('the tool has changed', false)
   const form = new FormData(); form.append('files', photo, name); const [path] = await (await ask(api + '/upload', { method: 'POST', body: form })).json() as string[]
   const session_hash = crypto.randomUUID().replaceAll('-', '').slice(0, 11), json = { method: 'POST', headers: { 'Content-Type': 'application/json' } }

@@ -30,7 +30,8 @@
     "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs",
     "test:safety": "node --env-file=.env.local --test tests/safety.test.mjs",
     "test:open": "node --env-file=.env.local scripts/open.mjs",
-    "test:launch": "node --env-file=.env.local --test tests/launch.test.mjs"
+    "test:launch": "node --env-file=.env.local --test tests/launch.test.mjs",
+    "cloud": "node --env-file=.env.local scripts/cloud.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
@@ -47,11 +48,16 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "supabase": "^3.8.0",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "terser": "^5.51.3"
   }
 }

@@ -22,7 +22,7 @@ async function signedIn(name, role) {
   return db
 }
 /* sends a file the way the page does */
-const put = async (key, name, body, h = {}) => { const r = await fetch(site + '/request/files', { method: 'PUT', body, headers: { Origin: site, 'X-Key': key, 'X-Name': encodeURIComponent(name), ...h } }); return { status: r.status, say: r.status === 200 ? '' : await r.text(), id: r.status === 200 ? (await r.json()).id : '' } }
+const sent = [], put = async (key, name, body, h = {}) => { const r = await fetch(site + '/request/files', { method: 'PUT', body, headers: { Origin: site, 'X-Key': key, 'X-Name': encodeURIComponent(name), ...h } }), id = r.status === 200 ? (await r.json()).id : ''; if (id) sent.push('r/' + id); return { status: r.status, say: id ? '' : await r.text(), id } }
 let who = 0; const someone = () => { const n = String(++who).padStart(4, '0'); return { email: mail('q' + n), phone: '6' + String(parseInt(run, 16) % 1e5).padStart(5, '0') + n } }
 /* a request straight in the database, with one file */
 const ask = async (o = {}) => { const key = secret(), files = o.slug ? [] : [(await put(key, 'part.stl', stl())).id], me = someone(), r = await all.rpc('add_request', { p: { key_hash: hash(key), request: 'r', user_id: null, slug: '', title: 'Test part', colour: 'neel', exact: '', mat: 'pla', size: 0, size_name: '60 × 40 × 30 mm', scale: 100, grams: 20, qty: 2, needed_by: null, notes: '', name: 'Test Buyer', pin: '462001', company: '', gstin: '', files, ...me, ...o } }); return { ...r, no: r.data?.no, key, ...me } }
@@ -46,7 +46,8 @@ before(async () => {
 })
 after(async () => {
   await closeChrome(); bank?.kill(); rmSync(dir, { recursive: true, force: true })
-  const ids = json(`select f.id from public.quote_files f left join public.quote_requests r on r.id = f.request_id where r.email like '%-${run}@test.example' or r.id is null`).map(f => 'r/' + f.id); for (let i = 0; i < ids.length; i += 100) await all.storage.from('requests').remove(ids.slice(i, i + 100))
+  const ids = json(`select f.id from public.quote_files f left join public.quote_requests r on r.id = f.request_id where r.email like '%-${run}@test.example' or r.id is null`).map(f => 'r/' + f.id).concat(sent); // some tests take the rows away, and the files would stay
+  for (let i = 0; i < ids.length; i += 100) await all.storage.from('requests').remove(ids.slice(i, i + 100))
   unbook(sql, run); sql(`delete from public.refunds where order_id in (select id from public.orders where email like '%-${run}@test.example'); delete from public.payments where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = replica; delete from public.invoices where order_id in (select id from public.orders where email like '%-${run}@test.example'); set session_replication_role = origin; delete from public.orders where email like '%-${run}@test.example'; delete from public.quote_requests where email like '%-${run}@test.example'; delete from public.quote_files where request_id is null; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`); quiet()
 })
 

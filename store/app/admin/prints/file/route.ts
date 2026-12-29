@@ -1,3 +1,4 @@
+import { fileOut } from '@/lib/server/body'
 import { needToAct } from '@/lib/server/staff'
 import { readGlb, toStl } from '@/lib/server/solid'
 import { office } from '@/lib/server/supabase'
@@ -13,5 +14,5 @@ export async function GET(req: Request) {
     const b = toStl(readGlb(new Uint8Array(await m.data.arrayBuffer())), Number(mm)); return new Response(new Uint8Array(b), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(b.length), 'Content-Disposition': `attachment; filename="${f.name}"`, 'Cache-Control': 'private, no-store' } })
   }
   const d = await office().storage.from(f.bucket).download(f.path).asStream(); if (d.error) return say(502, 'The file could not be opened. Try again.')
-  return new Response(d.data, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store' } })
+  return fileOut(d.data, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store' })
 }
