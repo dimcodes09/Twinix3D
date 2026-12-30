@@ -196,12 +196,12 @@ To ring a timer while `npm run cloud` runs: `curl "http://localhost:5198/cdn-cgi
 
 ## Putting it online
 
-`npm run online` builds a fresh copy of the shop, sends it to Cloudflare and tells you the address. Run it again for every new version. It needs `npx wrangler login` once, and `store/.env.live` with the online database's address and keys, `SITE_URL` and two new secrets. `npm run online -- check` only looks.
+`npm run online` builds a fresh copy of the shop, sends it to Cloudflare and tells you the address. Run it again for every new version. It needs `npx wrangler login` once, and `store/.env.live` with the online database's address and keys, `SITE_URL` and two new secrets. `npm run online -- check` only looks. The first time takes about six minutes, and a new address answers with error 522 now and then until all of Cloudflare's servers know it.
 
 - **Free address.** With `SITE_URL=https://your-name.pages.dev` the shop itself has no address. Visitors come through a small front door (`front/`), which also hands out the pictures and styles, so those do not count towards the free plan's 100,000 visits a day.
 - **Your own domain.** Put it in `SITE_URL` once Cloudflare looks after the domain. The front door is then left out.
 - **Database first.** After a new file in `supabase/migrations`, run `npx supabase db push --remote=<DATABASE_URL>` before `npm run online`.
-- **What the free plan means.** Finished pages wait in Cloudflare's key-value store, at most 1,000 changes a day, and every visit may use 10 milliseconds of computing. That is enough to show the shop and add products. Take the paid plan before you open for orders.
+- **What the free plan means.** Finished pages wait in Cloudflare's key-value store, at most 1,000 changes a day, and every visit may use 10 milliseconds of computing. Measured online: most pages use 5 to 30 milliseconds, now and then one 250, and a 15 MB file 370. Cloudflare let all of that pass in a short test, but it may refuse such visits (error 1102) when there are many. That is enough to show the shop and add products. Take the paid plan before you open for orders.
 
 To try the front door on this computer: `npm run cloud -- front`.
 

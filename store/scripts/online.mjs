@@ -30,6 +30,12 @@ try {
     const pages = () => list(['kv', 'namespace', 'list']).find(x => x.title === 'twinix-store-pages')?.id, tags = () => list(['d1', 'list', '--json']).find(x => x.name === 'twinix-store-tags')?.uuid
     if (!pages()) cf(['kv', 'namespace', 'create', 'twinix-store-pages']); if (!tags()) cf(['d1', 'create', 'twinix-store-tags', '--location', 'apac'])
     const kv = pages(), d1 = tags(); if (!kv || !d1) stop('The two stores are not there yet. Run it again in a minute.')
+    // the free address, before the slow part. --force: a normal Pages project, some versions of the tool make a Worker of it otherwise
+    if (free) {
+      const mine = () => list(['pages', 'project', 'list', '--json']).find(p => p['Project Name'] === free)
+      if (!mine()) cf(['pages', 'project', 'create', free, '--production-branch', 'main', '--force'])
+      const got = mine()?.['Project Domains'] ?? ''; if (!got.split(', ').includes(site.host)) stop(`${site.host} belongs to somebody else. Cloudflare gave ${got || 'nothing'}. Choose another name in SITE_URL.`)
+    }
     Object.assign(env, Object.fromEntries(names.filter(k => live[k] && k !== 'DATABASE_URL').map(k => [k, live[k]])))
     to = newCopy(); pack(to, env)
     const at = join(to, 'wrangler.jsonc'); let set = readFileSync(at, 'utf8').replace('"NEXT_INC_CACHE_KV", "id": "made-at-launch"', `"NEXT_INC_CACHE_KV", "id": "${kv}"`).replace('"database_id": "made-at-launch"', `"database_id": "${d1}"`)
@@ -39,11 +45,11 @@ try {
     console.log('Sending the shop to Cloudflare.'); const go = (cwd, a) => { const r = spawnSync(process.execPath, a, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'] }); if (r.status) stop('Cloudflare did not take it. The lines above say why.') }
     go(to, [open(to), 'deploy', '--', '--secrets-file', keys])
     if (free) {
-      if (!list(['pages', 'project', 'list', '--json']).some(p => (p['Project Name'] ?? p.name) === free)) cf(['pages', 'project', 'create', free, '--production-branch', 'main'])
       go(door(to, site.host, free), [wrangler(to), 'pages', 'deploy', '--branch', 'main', '--commit-dirty=true'])
     }
-    let r; for (let i = 0; i < 30 && !r?.ok; i++) { r = await fetch(site.origin + '/help', { signal: AbortSignal.timeout(12000) }).catch(() => null); if (!r?.ok) await new Promise(x => setTimeout(x, 2000)) }
-    console.log(r?.ok ? `\nThe shop is online: ${site.origin}` : `\nIt is sent, but ${site.origin} does not answer properly yet (${r?.status ?? 'nothing'}). A new address can take a few minutes.`)
+    // a new address reaches Cloudflare's servers one by one, so it counts as online after 10 good answers in a row
+    let good = 0, last; for (const end = Date.now() + 5 * 60e3; good < 10 && Date.now() < end;) { const r = await fetch(site.origin + '/help', { headers: { connection: 'close' }, signal: AbortSignal.timeout(12000) }).catch(() => null); last = r?.status ?? 'nothing'; await r?.body?.cancel(); good = r?.ok ? good + 1 : 0; if (!r?.ok) await new Promise(x => setTimeout(x, 3000)) }
+    console.log(good === 10 ? `\nThe shop is online: ${site.origin}` : `\nIt is sent, but ${site.origin} does not answer every time yet (last answer: ${last}). A new address can take a few minutes more.`)
   }
 } catch (e) { console.error(String(e.message ?? e)); process.exitCode = 1 }
 if (to) throwAway(to)
