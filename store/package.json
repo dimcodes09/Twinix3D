@@ -30,6 +30,7 @@
     "test:ui": "node --env-file=.env.local --test tests/ui.test.mjs",
     "test:safety": "node --env-file=.env.local --test tests/safety.test.mjs",
     "test:open": "node --env-file=.env.local scripts/open.mjs",
+    "test:wa": "node --env-file=.env.local scripts/open.mjs early",
     "test:launch": "node --env-file=.env.local --test tests/launch.test.mjs",
     "cloud": "node --env-file=.env.local scripts/cloud.mjs",
     "online": "node scripts/online.mjs"

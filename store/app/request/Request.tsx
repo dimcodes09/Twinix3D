@@ -4,6 +4,8 @@ import { confirmPayment } from '@/app/checkout/actions'
 import { Address, addressRules, TryNote, type To } from '@/components/Address'
 import { Close, Hush, useBack, Wrong } from '@/components/Form'
 import { L, useGo } from '@/components/L'
+import { chatWith } from '@/components/Wa'
+import { Icon } from '@/components/Icon'
 import { Shell } from '@/components/Shell'
 import { Shot } from '@/components/Shot'
 import { Sweep, Word } from '@/components/Sweep'
@@ -126,7 +128,7 @@ export function Request({ online, practice }: { online: boolean; practice: boole
             <p><b>{q.title}</b>, {colour(q.colour).name}, {material(q.mat).name}, {q.size}</p>
             <p>{r.over ? `This price held until ${lastDay(q.ends)}.` : <>Leaves us in {q.days === 1 ? '1 day' : `about ${q.days} days`} after you pay. This price holds until <b>{lastDay(q.ends)}</b>.{!settings.gstin && ' Nothing is added later.'}</>}</p>
           </div>}
-          {live && !open && <div className="acts" style={{ marginTop: 22 }}><button type="button" className="btn press" onClick={() => { setOpen(true); setNews('') }}>Accept and pay</button><Close key={q.id} line ask="No, thank you" keep="Keep it open" onClose={() => act('no')} /></div>}
+          {live && !open && !online && settings.whatsapp && <p style={{ marginTop: 22 }}>Paying online opens soon. Accept on WhatsApp, and we agree how you pay.</p>}{live && !open && <div className="acts" style={{ marginTop: 22 }}>{!online && settings.whatsapp ? <a className="btn press" target="_blank" rel="noreferrer" href={chatWith(`Hi ${settings.name}, I accept your price for request ${r.no}: ${q.title}, ${pieces(q.qty)}, ${inr(q.total)} with delivery. How can I pay?`)}><Icon name="chat" />Accept on WhatsApp</a> : <button type="button" className="btn press" onClick={() => { setOpen(true); setNews('') }}>Accept and pay</button>}<Close key={q.id} line ask="No, thank you" keep="Keep it open" onClose={() => act('no')} /></div>}
           {live && open && me && <Accept no={r.no} secret={key} q={q} me={{ ...me, name: me.name || r.name, pin: me.pin || r.pin }} online={online} practice={practice} onChange={(why, typed) => { setMe(typed); setNews(why); setOpen(false); retry() }} />}
           {r.notesOf.length > 0 && <><h2 className="big" style={{ marginTop: 44 }}>Messages</h2><Thread list={r.notesOf} me="customer" show={f => <File1 no={r.no} secret={key} f={f} />} /></>}
           <div style={{ marginTop: 34 }}>{again ? <Write told="Sent. We write back by email." label="Anything we should know?" hint="Another size, a cheaper material, a later date" button="Ask again" onSend={(w, f, k) => act('again', w, f, k)} />

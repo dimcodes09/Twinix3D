@@ -7,6 +7,7 @@ import { Robot, type RobotApi } from '@/components/Robot'
 import { Shell } from '@/components/Shell'
 import { Summary } from '@/components/Summary'
 import { Unfinished } from '@/components/Unfinished'
+import { Wa, wish } from '@/components/Wa'
 import { firstProblem, okEmail, okPhone } from '@/lib/contact'
 import { refOf } from '@/lib/orders'
 import { payIn } from '@/lib/razorpay-window'
@@ -19,7 +20,7 @@ const NET = 'We could not reach the shop. Check your internet and press the butt
 type Me = Record<'email' | 'name' | 'phone' | 'line' | 'city' | 'state' | 'pin', string>
 export function Checkout({ me, online, practice }: { me: Me; online: boolean; practice: boolean }) {
   const { bag, coupon } = useStore(), [want, setWant] = useState<'online' | 'cod'>(online ? 'online' : 'cod'), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [before, setBefore] = useState(''), lock = useRef(false), robot = useRef<RobotApi>(null), button = useBack(!!busy), go = useGo()
-  const cod = totals(bag, coupon, 'cod').total <= settings.codLimit, pay = want === 'cod' && !cod && online ? 'online' : want, s = totals(bag, coupon, pay), days = readyIn(bag), stuck = pay === 'cod' ? !cod : !online, home = onlyIn(settings)
+  const cod = totals(bag, coupon, 'cod').total <= settings.codLimit, pay = want === 'cod' && !cod && online ? 'online' : want, s = totals(bag, coupon, pay), days = readyIn(bag), stuck = pay === 'cod' ? !cod : !online, home = onlyIn(settings), wa = !online && !!settings.whatsapp
 
   async function order(d: FormData) {
     const v = (k: string) => String(d.get(k) ?? ''), ask = async (key: string, prev?: string): Promise<Ask> => ({ key, prev, robot: await robot.current?.token() ?? '', lines: bag, coupon: s.off ? coupon!.code : '', pay, total: s.total, to: { email: v('email'), phone: v('phone'), name: v('name'), line: v('address'), city: v('city'), state: v('state'), pin: v('pin'), gstin: v('gstin') } })
@@ -57,12 +58,12 @@ export function Checkout({ me, online, practice }: { me: Me; online: boolean; pr
             <fieldset className="form"><legend className="big">Contact</legend><div className="row"><label>Email<input name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={254} defaultValue={me.email} /></label><label>Mobile<input name="phone" type="tel" autoComplete="tel" defaultValue={me.phone} /></label></div>{!me.email && <p className="soft">Have an account? <L className="link" href="/account">Sign in</L> to fill this in. You do not need one to buy.</p>}</fieldset>
             <Address me={me} home={home} />
             <fieldset className="form" style={{ gap: 10 }}><legend className="big">Pay</legend>
-              <label className="pay"><input type="radio" name="pay" checked={pay === 'online'} disabled={!online} onChange={() => setWant('online')} /><span><b>Pay online{settings.prepaidOff > 0 && `, ${settings.prepaidOff}% off`}</b>{online ? 'UPI, cards or net banking through Razorpay' : 'Not switched on yet'}</span></label>
+              <label className="pay"><input type="radio" name="pay" checked={pay === 'online'} disabled={!online} onChange={() => setWant('online')} /><span><b>Pay online{settings.prepaidOff > 0 && `, ${settings.prepaidOff}% off`}</b>{online ? 'UPI, cards or net banking through Razorpay' : 'Opens soon'}</span></label>
               <label className="pay"><input type="radio" name="pay" checked={pay === 'cod'} disabled={!cod} onChange={() => setWant('cod')} /><span><b>Cash on delivery</b>{cod ? 'We confirm on WhatsApp before we print' : `Available up to ${inr(settings.codLimit)}`}</span></label>
             </fieldset>
             <TryNote practice={practice} />
           </form>
-          <Summary pay={pay}>{before && <p className="note" role="alert" style={{ marginTop: 14 }}>Your earlier order {before.split('.')[0]} did go through, so we did not make another. <L className="link" href={'/order#' + before}>See it</L>. If you want a second order too, press the button again.</p>}<Wrong say={err} /><Hush say={busy} /><button className="btn full press" ref={button} form="pay" aria-busy={!!busy}>{busy || (pay === 'online' ? `Pay ${inr(s.total)}` : 'Place order')}</button><p className="soft" style={{ marginTop: 14 }}>Leaves us in {days === 1 ? '1 day' : `about ${days} days`}. <L className="link" href="/help#returns">Returns</L></p></Summary>
+          <Summary pay={pay}>{before && <p className="note" role="alert" style={{ marginTop: 14 }}>Your earlier order {before.split('.')[0]} did go through, so we did not make another. <L className="link" href={'/order#' + before}>See it</L>. If you want a second order too, press the button again.</p>}<Wrong say={err} /><Hush say={busy} />{!(stuck && wa) && <button className="btn full press" ref={button} form="pay" aria-busy={!!busy}>{busy || (pay === 'online' ? `Pay ${inr(s.total)}` : 'Place order')}</button>}{wa && !busy && <div className="orwa"><Wa line={!stuck} text={wish(bag, s.total, s.off ? [`Coupon ${coupon!.code}: −${inr(s.off)}`] : [])} /></div>}<p className="soft" style={{ marginTop: 14 }}>Leaves us in {days === 1 ? '1 day' : `about ${days} days`}. <L className="link" href="/help#returns">Returns</L></p></Summary>
         </div>
       )}
     </div></Shell>

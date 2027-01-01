@@ -17,7 +17,8 @@ import { usePageColour } from '@/lib/page-colour'
 import { catPath, firstPick, has3d, keep, products, readyQty, soldOut, themeOf, vars, wallThemes, type Pick, type Product } from '@/lib/products'
 import { inr, isPreview, onlyIn, settings } from '@/lib/settings'
 import type { Rating } from '@/lib/server/reviews'
-import { add, most, priceOf, toggleWish, useStore } from '@/lib/store'
+import { add, most, priceOf, toggleWish, totals, useStore } from '@/lib/store'
+import { Wa, wish as wishes } from '@/components/Wa'
 import { monthOf } from '@/lib/when'
 
 const cm = (mm: number) => `${mm / 10} cm`
@@ -26,7 +27,7 @@ function Reviews({ said }: { said: Rating }) {
   if (!said.many) return <div>No reviews yet. Only people who bought this can write one.</div>
   return <div><ul className="reviews">{said.list.slice(0, max).map((r, i) => <li key={i}><p><Stars n={r.stars} /></p>{r.say && <p className="said">{r.say}</p>}<p className="soft">{r.name}, {monthOf(r.at)}, in {colour(r.colour).name}</p>{r.reply && <p className="reply"><b>{settings.name}</b> {r.reply}</p>}</li>)}</ul>{said.list.length > max && <button type="button" className="link" onClick={() => setMax(max + 10)}>More reviews</button>}<p className="soft" style={{ marginTop: 14 }}>Only people whose order arrived can write one. We show good and bad ones.</p></div>
 }
-export function ProductPage({ p, said }: { p: Product; said: Rating }) {
+export function ProductPage({ p, said, online }: { p: Product; said: Rating; online: boolean }) {
   keep(p)
   const [w, setW] = useState<Pick>(() => firstPick(p)), [many, setQty] = useState(1), [n, setN] = useState(0), [full, setFull] = useState(false), [on, setOn] = useState<'' | 'on' | 'over' | 'off'>(''), [held, setHeld] = useState(false), [pin, setPin] = useState(''), [place, setPlace] = useState(''), [photo, setPhoto] = useState(0) // photo 0 = the 3D or main picture
   const view = useRef<ViewerApi>(null), now = useRef(w.colour), { wish } = useStore(), t = themeOf(p, w.colour), saved = wish.includes(p.slug), solid = has3d(p), c = w.colour; usePageColour(t.bg) // on: '' = loading, 'on' = the 3D fades in over the picture, 'over' = the picture is gone, 'off' = no 3D on this device
@@ -74,6 +75,7 @@ export function ProductPage({ p, said }: { p: Product; said: Rating }) {
             <button type="button" className="btn press" disabled={gone} style={{ '--ink': '#1c1420', '--on': '#fff' } as React.CSSProperties} onClick={() => { setFull(!add({ slug: p.slug, ...w, qty })); setN(n + 1) }}>{gone ? 'Sold out' : 'Add to bag'}</button>
             <button type="button" className="round" aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'} onClick={() => toggleWish(p.slug)} style={{ width: 56, height: 56 }}><Icon name="heart" fill={saved} /></button>
           </div>
+          {!online && !gone && settings.whatsapp && <div className="orwa"><Wa line text={wishes([{ slug: p.slug, ...w, qty }], totals([{ slug: p.slug, ...w, qty }], null, 'cod').total, place === pin && pin ? [`Pincode: ${pin}`] : [])} /><p className="soft">Paying online opens soon. Until then, message us your order, or pay cash on delivery up to {inr(settings.codLimit)}.</p></div>}
           <div>
             <details open><summary>Details</summary><div>{material(w.mat).care}{p.grams > 0 && ` About ${p.grams} g${p.hours ? ` and ${p.hours} hour${p.hours === 1 ? '' : 's'} of printing` : ''} at the ${p.sizes[0].name.toLowerCase()} size.`}</div></details>
             <details><summary>Delivery and returns</summary><div>Free delivery from {inr(settings.freeShippingFrom)}, otherwise {inr(settings.shipping)}. Cash on delivery up to {inr(settings.codLimit)}. If it arrives damaged, send a photo and we replace it. <L className="link" href="/help#returns">Full rules</L></div></details>

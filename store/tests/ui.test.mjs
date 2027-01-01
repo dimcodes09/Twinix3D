@@ -23,4 +23,7 @@ test('a weak phone gets fewer dots instead of fewer frames, a good one stays sha
   const { loop } = await import('../lib/three/kit.js'), sharp = gap => { let tick, r = 1.6, n = performance.now(); loop({ getPixelRatio: () => r, setPixelRatio: v => { r = v }, setAnimationLoop: f => { tick = f } }, () => {}); for (let i = 0; i < 600; i++) tick(n += gap(r, i)); return +r.toFixed(2) }
   assert.equal(sharp(() => 16.7), 1.6); assert.equal(sharp((r, i) => i % 9 ? 16.7 : 90), 1.6, 'a few bumps while loading'); assert.equal(sharp(r => Math.max(16.7, 45 * (r / 1.6) ** 2)), 1.12); assert.equal(sharp(() => 33.3), 1.6, 'a phone saving battery')
 })
+test('with paying online switched on, nobody is sent to WhatsApp to order', async () => {
+  await phone.go('/product/gaja'); assert.equal(await phone.js('return document.querySelectorAll(".orwa").length'), 0); await phone.go('/bag'); await phone.sees('To pay'); assert.equal(await phone.js('return document.querySelectorAll(".orwa").length'), 0); await phone.sees('Checkout')
+})
 test('no page errors', () => assert.deepEqual([...phone.errors, ...laptop.errors], []))

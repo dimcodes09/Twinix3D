@@ -25,6 +25,7 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run test:ui` | Small comforts that break without anybody noticing, in Chrome: the chat button, scrolling, sharing. Same needs |
 | `npm run test:safety` | Too many tries, huge or false files, forged addresses, late payments. Same needs, with the practice bank closed |
 | `npm run test:open` | Makes a copy of the shop, opens it as on the first day, and checks what Google, customers and robots get. Takes its own place, so nothing here changes |
+| `npm run test:wa` | Makes a copy of the shop without paying online, and checks that people can order on WhatsApp instead. Nothing here changes |
 | `npm run test:launch` | Checks the two commands below |
 | `npm run cloud` | Builds a copy of the shop for Cloudflare and runs it on Cloudflare's own engine at http://localhost:5198. Nothing goes online. To test it: `SITE=http://localhost:5198 npm run test:checkout` |
 | `npm run backup` | Saves the database and the shop's own files. Add `-- check` to prove that the newest copy works |
@@ -93,6 +94,8 @@ Once the shop is online, add the webhook `https://your-site/pay/razorpay` in Raz
 In Razorpay's payment capture settings, keep automatic capture on.
 
 Unpaid orders keep their pieces for 20 minutes. The database then puts them back by itself.
+
+**Until paying online is switched on**, people can order on WhatsApp: on the product page, in the bag, at checkout, and to accept your price for a request. The chat opens with the order written in it. This needs a WhatsApp number in Settings, and stops by itself once the Razorpay keys are there and the shop is built again. An order made in a chat is not in Orders. Write it down at Accounts, Add by hand, as an offline sale.
 
 ## Cancelling, refunds and returns
 
