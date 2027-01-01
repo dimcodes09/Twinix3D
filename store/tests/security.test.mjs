@@ -1,7 +1,7 @@
 /* npm run test:security
    Attacks the local database the way an outsider would: with the public key, straight at the API, skipping our website. */
 import assert from 'node:assert/strict'
-import { createHmac, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
@@ -9,21 +9,14 @@ const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: pub, SUPABASE_SECRET_KEY: s
 if (!/127\.0\.0\.1|localhost/.test(url)) throw Error('Only run this on the local database.')
 const run = randomUUID().slice(0, 8), mail = n => `${n}-${run}@test.example`, make = (key = pub) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), all = make(secret)
 const sql = q => execFileSync('docker', ['exec', '-i', 'supabase_db_twinix', 'psql', '-U', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim()
-export function totp(b32, t = Date.now()) {
-  const bits = [...b32.replace(/=+$/, '')].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join(''), key = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2))), n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(t / 30000)))
-  const h = createHmac('sha1', key).update(n).digest(), o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0')
-}
 async function signedIn(name) { // a real session, using a code made by the login system instead of an email
   const { data, error } = await all.auth.admin.generateLink({ type: 'magiclink', email: mail(name) }); assert.ifError(error)
   const db = make(), r = await db.auth.verifyOtp({ email: mail(name), token: data.properties.email_otp, type: 'email' }); assert.ifError(r.error)
   return Object.assign(db, { id: r.data.user.id })
 }
-async function secondStep(db) {
-  const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'a' }); assert.ifError(error)
-  const go = () => db.auth.mfa.challengeAndVerify({ factorId: data.id, code: totp(data.totp.secret) }); let r = await go()
-  if (r.error?.status === 500) r = await go() // the login system refuses two people in the same instant
-  assert.ifError(r.error); return data
-}
+/* what our server does after a right code on the admin page */
+const idOf = async db => JSON.parse(Buffer.from((await db.auth.getSession()).data.session.access_token.split('.')[1], 'base64url')).session_id
+const letIn = async db => { const r = await all.rpc('open_admin', { p_session: await idOf(db) }); assert.ifError(r.error); return r.data }
 const nothing = r => assert.ok(r.error || !r.data?.length, 'got data: ' + JSON.stringify(r.data))
 const role = async db => (await db.rpc('my_role')).data
 const address = { line: '12 Sample Road', city: 'Pune', state: 'Maharashtra', pin: '411001' }
@@ -31,7 +24,7 @@ let anon, asha, ravi, owner, maker, maker2, half
 before(async () => {
   anon = make(); [asha, ravi, owner, maker, maker2, half] = await Promise.all(['asha', 'ravi', 'owner', 'maker', 'maker2', 'half'].map(signedIn))
   for (const [db, n, r] of [[owner, 'owner', 'owner'], [maker, 'maker', 'maker'], [maker2, 'maker2', 'maker'], [half, 'half', 'owner']]) assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(n), role: r })).error)
-  await Promise.all([secondStep(owner), secondStep(maker), secondStep(maker2)])
+  await Promise.all([owner, maker, maker2].map(letIn))
   for (const [db, n, p] of [[asha, 'Asha', '9876543210'], [ravi, 'Ravi', '9876500000']]) assert.ifError((await db.rpc('save_details', { p_name: n, p_phone: p, p_line: address.line, p_city: address.city, p_state: address.state, p_pin: address.pin })).error)
 })
 after(() => sql(`delete from public.products where what like '%${run}'; set session_replication_role = replica; delete from public.staff where email like '%-${run}@test.example'; set session_replication_role = origin; delete from auth.users where email like '%-${run}@test.example'`))
@@ -55,15 +48,16 @@ test('customers and strangers get nothing from staff areas', async () => {
     nothing(await db.from('staff').select('*')); nothing(await db.from('audit_log').select('*')); assert.equal(await role(db), null)
     assert.ok((await db.from('staff').insert({ user_id: asha.id, email: mail('asha'), role: 'owner' })).error, 'made themselves owner')
     nothing(await db.from('shop_settings').update({ cod_limit: 1 }).eq('id', true).select())
-    for (const [f, a] of [['take_attempt', { p_key: 'x', p_max: 1, p_seconds: 1 }], ['user_id_of', { p_email: mail('ravi') }]]) assert.ok((await db.rpc(f, a)).error, f + ' is open')
+    for (const [f, a] of [['take_attempt', { p_key: 'x', p_max: 1, p_seconds: 1 }], ['user_id_of', { p_email: mail('ravi') }], ['open_admin', { p_session: db === anon ? randomUUID() : await idOf(db) }]]) assert.ok((await db.rpc(f, a)).error, f + ' is open')
   }
   assert.ok((await anon.rpc('save_details', { p_name: 'x', p_phone: '', p_line: '', p_city: '', p_state: '', p_pin: '' })).error)
 })
 test('writing "owner" into your own account does not make you staff', async () => {
   const db = await signedIn('sly'); await db.auth.updateUser({ data: { role: 'owner', aal: 'aal2' } }); await db.auth.refreshSession(); assert.equal(await role(db), null)
-  await secondStep(db); assert.equal(await role(db), null); nothing(await db.from('staff').select('*'))
+  assert.equal(await letIn(db), null); assert.equal(await role(db), null); nothing(await db.from('staff').select('*'))
 })
-test('an owner’s email code alone is not enough', async () => {
+test('an owner’s code used past the admin page opens nothing: in the shop, or straight at the login system', async () => {
+  assert.ok((await half.rpc('open_admin', { p_session: await idOf(half) })).error, 'let themselves in')
   assert.equal(await role(half), null); nothing(await half.from('staff').select('*')); nothing(await half.from('audit_log').select('*'))
   nothing(await half.from('shop_settings').update({ cod_limit: 1 }).eq('id', true).select()); assert.ok((await half.from('staff').insert({ user_id: asha.id, email: mail('asha'), role: 'owner' })).error)
 })
@@ -82,19 +76,18 @@ test('nobody can edit or erase the log', async () => {
   for (const db of [owner, all]) { assert.ok((await db.from('audit_log').update({ action: 'x' }).gt('id', 0)).error); assert.ok((await db.from('audit_log').delete().gt('id', 0)).error) }
   assert.ok((await owner.from('audit_log').insert({ action: 'fake' })).error); assert.throws(() => sql('truncate public.audit_log'))
 })
-test('switching a person off, signing out and resetting an authenticator work at once', async () => {
-  await owner.from('staff').update({ active: false }).eq('user_id', maker.id); assert.equal(await role(maker), null)
-  await owner.from('staff').update({ active: true }).eq('user_id', maker.id); assert.equal(await role(maker), 'maker')
-  const { data } = await all.auth.admin.mfa.listFactors({ userId: maker.id }); for (const f of data.factors) assert.ifError((await all.auth.admin.mfa.deleteFactor({ userId: maker.id, id: f.id })).error)
-  assert.equal(await role(maker), null, 'a lost phone still opens the admin')
-  const db = await signedIn('packer'); await all.from('staff').insert({ user_id: db.id, email: mail('packer'), role: 'packer' }); await secondStep(db); assert.equal(await role(db), 'packer')
+test('switching a person off and signing out work at once', async () => {
+  await owner.from('staff').update({ active: false }).eq('user_id', maker.id); assert.equal(await role(maker), null); assert.equal(await letIn(maker), null, 'let in while switched off')
+  await owner.from('staff').update({ active: true }).eq('user_id', maker.id); assert.equal(await role(maker), null, 'the old sign-in came back to life'); maker = await signedIn('maker'); await letIn(maker); assert.equal(await role(maker), 'maker')
+  const db = await signedIn('packer'); await all.from('staff').insert({ user_id: db.id, email: mail('packer'), role: 'packer' }); await letIn(db); assert.equal(await role(db), 'packer')
   const { data: { session } } = await db.auth.getSession(); await db.auth.signOut({ scope: 'local' })
   const stolen = createClient(url, pub, { global: { headers: { Authorization: 'Bearer ' + session.access_token } }, auth: { persistSession: false } }); assert.equal(await role(stolen), null, 'an old token still works after sign out')
 })
-test('the second step runs out after 12 hours', async () => {
-  const db = await signedIn('late'); await all.from('staff').insert({ user_id: db.id, email: mail('late'), role: 'packer' }); await secondStep(db); assert.equal(await role(db), 'packer')
-  sql(`update auth.mfa_factors set created_at = now() - interval '2 days' where user_id = '${db.id}'; update auth.mfa_amr_claims set created_at = now() - interval '13 hours', updated_at = now() - interval '13 hours' where session_id in (select id from auth.sessions where user_id = '${db.id}')`)
-  await db.auth.refreshSession(); assert.equal(await role(db), null)
+test('an admin sign-in runs out after 12 hours and cannot be made longer', async () => {
+  const db = await signedIn('late'); await all.from('staff').insert({ user_id: db.id, email: mail('late'), role: 'packer' }); await letIn(db); assert.equal(await role(db), 'packer')
+  const mine = `select id from auth.sessions where user_id = '${db.id}'`; sql(`update private.staff_sessions set opened_at = now() - interval '11 hours 59 minutes' where session_id in (${mine})`); await db.auth.refreshSession(); assert.equal(await role(db), 'packer')
+  sql(`update private.staff_sessions set opened_at = now() - interval '12 hours 1 minute' where session_id in (${mine}); update auth.sessions set created_at = now() - interval '12 hours 1 minute' where user_id = '${db.id}'`)
+  await db.auth.refreshSession(); assert.equal(await role(db), null); assert.equal(await letIn(db), null, 'an old session was let in again'); assert.equal(await role(db), null)
 })
 test('the last owner cannot be removed', () => { assert.throws(() => sql(`begin; update public.staff set active = false where role = 'owner'; rollback`), /last_owner/) })
 test('passwords do not work, not even through the login system itself', async () => {
@@ -123,7 +116,7 @@ test('products: only an owner can add, change or delete them, and it is logged',
 const offer = (db, p, o = {}) => db.rpc('offer_product', { p, p_original: null, p_original_name: null, p_stock: null, p_stock_was: null, p_seen: null, ...o })
 test('a product helper: adds products that stay hidden, changes only their own, and sees nothing else', async () => {
   const a = await signedIn('lena'), b = await signedIn('omar'), mine = randomUUID(), theirs = randomUUID(), shops = randomUUID(), seen = async id => sql(`select to_json(updated_at)#>>'{}' from public.products where id = '${id}'`), row = id => JSON.parse(sql(`select row_to_json(x) from (select p.live, p.hero, p.tag, p.price, s.cost, s.asks, s.added_by from public.products p join public.product_private s on s.product_id = p.id where p.id = '${id}') x`))
-  for (const [db, n] of [[a, 'lena'], [b, 'omar']]) { assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(n), role: 'lister' })).error); assert.ok((await offer(db, thing(randomUUID()))).error, 'worked without the second step'); await secondStep(db); assert.equal(await role(db), 'lister') }
+  for (const [db, n] of [[a, 'lena'], [b, 'omar']]) { assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(n), role: 'lister' })).error); assert.ok((await offer(db, thing(randomUUID()))).error, 'worked without the second step'); await letIn(db); assert.equal(await role(db), 'lister') }
   assert.ifError((await save(owner, thing(shops, { live: false, name: 'Secret' }))).error)
   // whatever they ask for, it is hidden, not on the home page, and waits
   assert.ifError((await offer(a, thing(mine, { live: true, hero: true, tag: 'Best seller' }), { p_stock: [{ colour: 'neel', size: 0, mat: 'pla', qty: 2 }] })).error); assert.deepEqual(row(mine), { live: false, hero: false, tag: 'New', price: 500, cost: null, asks: true, added_by: a.id }); assert.ifError((await offer(b, thing(theirs))).error)
@@ -151,7 +144,7 @@ test('a product helper: adds products that stay hidden, changes only their own, 
   await owner.from('products').update({ live: false }).eq('id', mine); assert.ifError((await a.rpc('drop_offer', { p_id: mine })).error); assert.equal(sql(`select count(*) from public.products where id = '${mine}'`), '0'); await owner.from('products').delete().in('id', [theirs, shops])
 })
 test('files of a product helper: only their own hidden products', async () => {
-  const a = await signedIn('fila'), id = randomUUID(), other = randomUUID(), at = i => `p/${i}/photo-1.webp`, body = new Blob(['a picture']), opt = { contentType: 'image/webp' }, up = (db, i, box = 'shop') => db.storage.from(box).upload(box === 'shop' ? at(i) : `p/${i}/original-1`, body, opt); assert.ifError((await all.from('staff').insert({ user_id: a.id, email: mail('fila'), role: 'lister' })).error); assert.ok((await up(a, id)).error); await secondStep(a)
+  const a = await signedIn('fila'), id = randomUUID(), other = randomUUID(), at = i => `p/${i}/photo-1.webp`, body = new Blob(['a picture']), opt = { contentType: 'image/webp' }, up = (db, i, box = 'shop') => db.storage.from(box).upload(box === 'shop' ? at(i) : `p/${i}/original-1`, body, opt); assert.ifError((await all.from('staff').insert({ user_id: a.id, email: mail('fila'), role: 'lister' })).error); assert.ok((await up(a, id)).error); await letIn(a)
   assert.ifError((await save(owner, thing(other, { live: false }))).error); for (const box of ['shop', 'originals']) { assert.ifError((await up(owner, other, box)).error); assert.ok((await up(a, other, box)).error, 'could send a file into the owner’s product'); assert.ifError((await up(a, id, box)).error) }
   assert.ifError((await offer(a, thing(id))).error); nothing(await a.storage.from('originals').list('p/' + other)); assert.ok((await a.storage.from('originals').download(`p/${other}/original-1`)).error, 'read the owner’s 3D file'); await a.storage.from('originals').remove([`p/${other}/original-1`]); await a.storage.from('shop').remove([at(other)])
   assert.ok((await a.storage.from('shop').update(at(id), new Blob(['x']), opt)).error); assert.equal((await a.storage.from('originals').list('p/' + id)).data.length, 1); await owner.from('products').update({ live: true }).eq('id', id); await a.storage.from('shop').remove([at(id)]); assert.ok((await a.storage.from('shop').upload(`p/${id}/photo-2.webp`, body, opt)).error, 'could add files to a product in the shop')

@@ -22,7 +22,7 @@ const news = (awb, code) => all.rpc('parcel_news', { p_awb: awb, p_code: code, p
 const change = async () => { const b = await books(), d = {}; for (const x of new Set([...Object.keys(b.sums), ...Object.keys(before_.sums)])) { const v = round((b.sums[x] ?? 0) - (before_.sums[x] ?? 0)); if (v) d[x] = v } return { sums: d, sales: round(b.sales - before_.sales), profit: round(b.profit - before_.profit), orders: b.orders - before_.orders, b } }
 
 before(async () => {
-  anon = make(); [owner, maker, packer, asha, half] = await Promise.all([signedIn('owner', 'owner'), signedIn('maker', 'maker'), signedIn('packer', 'packer'), signedIn('asha'), signedIn('half')]); assert.ifError((await all.from('staff').insert({ user_id: half.id, email: `half-${run}@test.example`, role: 'owner' })).error) // an owner without the second step
+  anon = make(); [owner, maker, packer, asha, half] = await Promise.all([signedIn('owner', 'owner'), signedIn('maker', 'maker'), signedIn('packer', 'packer'), signedIn('asha'), signedIn('half')]); assert.ifError((await all.from('staff').insert({ user_id: half.id, email: `half-${run}@test.example`, role: 'owner' })).error) // an owner who signed in past the admin page
   rules = { ...wasShop(), ...json(`select ${RULES} from public.shop_settings`)[0] }; rates = json('select gram, hour, pack, fee, sure from public.running_costs')[0]; before_ = null
   shop({ ...UNREG, state: HOME.state, free_shipping_from: 999, shipping: 59, cod_limit: 2000, prepaid_off: 5 }); sql('update public.running_costs set gram = 1.1, hour = 6, pack = 25, fee = 2.36')
   sql(`create table if not exists private.test_filament as select * from public.filament where ${FIL}`)

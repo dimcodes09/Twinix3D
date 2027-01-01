@@ -2,7 +2,7 @@
    Orders, coupons, held stock and payments, straight at the local database: sums, races for the last piece, late and double payments, and who may see what. */
 import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
@@ -10,11 +10,10 @@ const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: pub, SUPABASE_SECRET_KEY: s
 if (!/127\.0\.0\.1|localhost/.test(url)) throw Error('Only run this on the local database.')
 const run = randomUUID().slice(0, 6), mail = n => `${n}-${run}@test.example`, make = (key = pub) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), all = make(secret)
 const sql = q => execFileSync('docker', ['exec', '-i', 'supabase_db_twinix', 'psql', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim()
-const totp = b32 => { const bits = [...b32.replace(/=+$/, '')].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join(''), n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000))); const h = createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)))).update(n).digest(); return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0') }
 async function signedIn(name, role) {
   const { data, error } = await all.auth.admin.generateLink({ type: 'magiclink', email: mail(name) }); assert.ifError(error)
   const db = make(), r = await db.auth.verifyOtp({ email: mail(name), token: data.properties.email_otp, type: 'email' }); assert.ifError(r.error); db.id = r.data.user.id
-  if (role) { assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(name), role })).error); const f = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'a' }); assert.ifError((await db.auth.mfa.challengeAndVerify({ factorId: f.data.id, code: totp(f.data.totp.secret) })).error) }
+  if (role) { assert.ifError((await all.from('staff').insert({ user_id: db.id, email: mail(name), role })).error); assert.ifError((await all.rpc('open_admin', { p_session: JSON.parse(Buffer.from(r.data.session.access_token.split('.')[1], 'base64url')).session_id })).error) }
   return db
 }
 const nothing = r => assert.ok(r.error || !r.data?.length, 'got data: ' + JSON.stringify(r.data)), key = () => createHash('sha256').update(randomBytes(9)).digest('hex')

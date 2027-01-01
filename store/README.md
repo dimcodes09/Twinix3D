@@ -9,7 +9,6 @@ You need Node.js and Docker Desktop, with Docker open. In this folder, run `npm 
 | `npm run bank` | Opens the practice bank and the practice courier in a second Terminal window, so paying, refunds and parcels work without any account |
 | `npm run maker` | Opens the practice 3D maker in another Terminal window, so photo to 3D works without any account. Every photo becomes the same vase |
 | `npm run owner -- you@example.com` | Gives that email full admin access. Once per owner |
-| `npm run owner -- you@example.com --reset` | The same, and clears a lost authenticator |
 | `npm run db:stop` | Stops the database. Your data stays |
 | `npm run test:security` | Attacks the database like an outsider would |
 | `npm run test:login` | Goes through sign-in, account, admin and a purchase in Chrome. Needs `npm run build`, then `npm start` |
@@ -40,6 +39,8 @@ The admin is at http://localhost:5190/admin.
 Add one at Products, Add a product. Files can be STL, 3MF, OBJ, JPG or PNG, up to 50 MB each. Photos and light 3D copies go to the public `shop` storage. The original 3D file goes to the private `originals` storage, and only an owner can download it. A product helper's own files can be read by that helper too, until the product is in the shop. A maker can download the files of prints that are waiting or running, and no others.
 
 **Somebody else can add them for you.** In Settings, People with access, add their email as "Product helper" and send them the message that appears. They sign in at `/admin` and see only the products they added: no orders, customers, costs or accounts. What they add stays hidden. You find it at the top of Products under "To check", and it goes in the shop when you press Show or save it with "Put it in the shop". After that only an owner can change it. To let them change it again, hide it. "Owner" in the same list gives full access, also to money and customers. Send them the picture guide too: `guides/How-to-add-a-product.pdf`.
+
+**Signing in to the admin** takes an emailed code, for 12 hours at a time. There is no password and no second step, so whoever can open an owner's mailbox can open the admin: protect it with Google's 2-Step Verification. A lost or stolen phone: Settings, People with access, Switch off. That ends every sign-in of that person at once, and after Switch on they need a new code.
 
 The ten samples come with the database. `node scripts/models.mjs in.json out.bin [most triangles]` remakes their 3D files.
 

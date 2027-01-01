@@ -4,7 +4,7 @@ import { Admin } from '@/components/Admin'
 import { roles, type Role } from '@/lib/roles'
 import { states } from '@/lib/contact'
 import { settings, type Rules } from '@/lib/settings'
-import { addPerson, changePerson, resetAuthenticator, saveBusiness, saveRules } from './actions'
+import { addPerson, changePerson, saveBusiness, saveRules } from './actions'
 import { timeOf } from '@/lib/when'
 
 type Person = { user_id: string; email: string; role: Role; active: boolean }
@@ -72,8 +72,7 @@ function BusinessForm({ rules }: { rules: Rules }) {
 const inviteFor = (email: string, role: Role) => `Hi! You can now ${role === 'lister' ? 'add products to' : 'help run'} ${settings.name}.
 
 1. Open ${location.origin}/admin
-2. Sign in with ${email}. We email you a code.
-3. The first time, you also connect an authenticator app, like Google Authenticator. It is free and takes a minute.${role === 'lister' ? '\n4. Press "Add a product". A photo or a 3D file, a name and a price are enough. I check it before it goes in the shop.' : ''}`
+2. Sign in with ${email}. We email you a code each time. Please never pass it on.${role === 'lister' ? '\n3. Press "Add a product". A photo or a 3D file, a name and a price are enough. I check it before it goes in the shop.' : ''}`
 function Invite({ text }: { text: string }) {
   const [say, setSay] = useState(''), box = useRef<HTMLTextAreaElement>(null)
   return (
@@ -84,15 +83,14 @@ function Invite({ text }: { text: string }) {
   )
 }
 function People({ me, people }: { me: string; people: Person[] }) {
-  const [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(''), [invite, setInvite] = useState(''), [role, setRole] = useState<Role>('lister')
-  async function run(f: () => Promise<string | undefined>, done = '') { if (busy) return false; setBusy(true); setErr(''); setOk(''); const bad = await f().catch(net); setBusy(false); setSure(''); if (bad) setErr(bad); else setOk(done); return !bad }
+  const [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), [invite, setInvite] = useState(''), [role, setRole] = useState<Role>('lister')
+  async function run(f: () => Promise<string | undefined>, done = '') { if (busy) return false; setBusy(true); setErr(''); setOk(''); const bad = await f().catch(net); setBusy(false); if (bad) setErr(bad); else setOk(done); return !bad }
   return (
     <section className="card people"><h2>People with access</h2>
       <ul>{people.map(p => <li key={p.user_id} className={p.active ? '' : 'off'}>
         <div><b>{p.email}</b><small>{p.user_id === me ? 'You' : p.active ? roles[p.role].can : 'Switched off'}</small></div>
         {p.user_id !== me && <div className="acts"><select aria-label={`Access for ${p.email}`} value={p.role} disabled={busy} onChange={e => run(() => changePerson(p.user_id, { role: e.target.value as Role }), 'Access changed.')}>{Object.entries(roles).map(([k, r]) => <option key={k} value={k}>{r.name}</option>)}</select>
-          <button type="button" className="link" disabled={busy} onClick={() => run(() => changePerson(p.user_id, { active: !p.active }), p.active ? 'Switched off. They are signed out now.' : 'Switched on.')}>{p.active ? 'Switch off' : 'Switch on'}</button>
-          <button type="button" className="link" disabled={busy} onClick={() => sure === p.user_id ? run(() => resetAuthenticator(p.user_id), 'Reset. They set up a new one at their next sign-in.') : setSure(p.user_id)}>{sure === p.user_id ? 'Sure? Reset it' : 'Lost phone'}</button></div>}
+          <button type="button" className="link" disabled={busy} onClick={() => run(() => changePerson(p.user_id, { active: !p.active }), p.active ? 'Switched off. They are signed out now.' : 'Switched on.')}>{p.active ? 'Switch off' : 'Switch on'}</button></div>}
       </li>)}</ul>
       <form className="form" noValidate onSubmit={async e => { e.preventDefault(); const f = e.currentTarget, d = new FormData(f), email = String(d.get('email')).trim().toLowerCase(); setInvite(''); if (await run(() => addPerson(email, role), 'Added. Send them this message, then they can start:')) { f.reset(); setInvite(inviteFor(email, role)) } }}>
         <label>Give someone access<input name="email" type="email" autoCapitalize="none" autoComplete="off" placeholder="Their email" /></label>

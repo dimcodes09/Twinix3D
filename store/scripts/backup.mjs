@@ -8,9 +8,9 @@ import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 import { LOCAL, ask, emptyShop, pg, toolsReady } from './pg.mjs'
-const root = resolve(import.meta.dirname, '..'), live = existsSync(join(root, '.env.live')) ? parseEnv(readFileSync(join(root, '.env.live'), 'utf8')) : {}, online = !!live.DATABASE_URL, env = online ? live : process.env
+const root = resolve(import.meta.dirname, '..'), liveFile = resolve(process.env.LIVE_FILE ?? join(root, '.env.live')), live = existsSync(liveFile) ? parseEnv(readFileSync(liveFile, 'utf8')) : {}, online = !!live.DATABASE_URL, env = online ? live : process.env
 const KEEP = 30, dir = resolve(process.env.BACKUPS ?? join(root, '../backups/daily'), online ? 'online' : 'this-computer'), stop = say => { console.error(say); process.exit(1) }
-const own = ['public', 'private'], boxes = ['shop', 'originals'], notData = ['auth.schema_migrations', 'private.attempts', 'private.starters', ...['sessions', 'refresh_tokens', 'one_time_tokens', 'flow_state', 'mfa_challenges', 'mfa_amr_claims'].map(t => 'auth.' + t)] // nobody can sign in with what is in a copy: after a restore, everybody signs in again
+const own = ['public', 'private'], boxes = ['shop', 'originals'], notData = ['auth.schema_migrations', 'private.attempts', 'private.starters', 'private.staff_sessions', ...['sessions', 'refresh_tokens', 'one_time_tokens', 'flow_state', 'mfa_challenges', 'mfa_amr_claims'].map(t => 'auth.' + t)] // nobody can sign in with what is in a copy: after a restore, everybody signs in again
 
 /* how many rows each table has */
 const count = url => { const l = ask(url, `select string_agg(format('select %L, count(*) from %I.%I', schemaname || '.' || tablename, schemaname, tablename), ' union all ' order by 1) from pg_tables where schemaname in ('public', 'private', 'auth')`); return Object.fromEntries(ask(url, l).split('\n').map(x => x.split('|')).map(([t, n]) => [t, +n])) }

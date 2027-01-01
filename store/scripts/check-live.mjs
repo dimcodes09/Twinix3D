@@ -48,12 +48,12 @@ else try {
   const d = JSON.parse(ask(e.DATABASE_URL, `select json_build_object(
     'files', (select json_agg(version) from supabase_migrations.schema_migrations), 'rules', (select row_to_json(s) from public.shop_settings s), 'costs', (select sure from public.running_costs), 'spools', (select count(*) from public.filament where counted),
     'timer', (select count(*) from cron.job where command like '%let_go%' and active), 'orders', (select count(*) from public.orders), 'fake', (select count(*) from auth.users where email like '%.example') + (select count(*) from public.staff where email like '%.example'),
-    'owners', (select count(*) from public.staff s where role = 'owner' and active and exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified')),
+    'owners', (select count(*) from public.staff s where role = 'owner' and active and exists (select 1 from auth.users u where u.id = s.user_id and u.last_sign_in_at is not null)),
     'shop', (select coalesce(json_agg(json_build_object('name', p.name, 'slug', p.slug, 'about', p.about, 'shot', p.shot, 'photos', p.photos, 'share', p.share, 'cost', (select cost from public.product_private x where x.product_id = p.id)) order by p.name), '[]') from public.products p where live))`)), r = d.rules, l = d.shop, names = x => x.map(p => p.name).join(', ')
   const files = readdirSync(join(root, 'supabase/migrations')).map(f => f.split('_')[0]), miss = files.filter(f => !d.files?.includes(f)); must(!miss.length, `All ${files.length} database files are in.`, `${miss.length} database files are missing. Run: npx supabase db push`)
   must(d.timer > 0, 'Unpaid orders let go of their pieces by themselves.', 'The database timer is missing. Switch on "pg_cron" in Supabase > Database > Extensions, then run the two cron lines of 20261226000002_orders.sql.')
-  must(d.owners > 0, `${d.owners === 1 ? 'An owner has' : d.owners + ' owners have'} an authenticator app set up.`, 'No owner can sign in yet. Run "npm run owner" for the online shop, then sign in once and set up the authenticator app.')
-  if (d.owners === 1) look('There is one owner. If that phone is lost, nobody gets in. Add a second person you trust, or keep the setup key on paper.')
+  must(d.owners > 0, `${d.owners === 1 ? 'An owner has' : d.owners + ' owners have'} signed in before.`, 'No owner has signed in yet. Run "npm run owner" for the online shop, then sign in once at /admin.')
+  if (d.owners === 1) look('There is one owner. If that mailbox is lost, nobody gets in. Add a second person you trust.')
   must(!d.fake, 'No test accounts.', `${d.fake} test accounts are in there. The online shop has to start with an empty database.`)
   if (d.orders) look(`There are ${d.orders} orders already. If these are tests, start again with an empty database, because invoice numbers may not have gaps.`)
   part('Your business')

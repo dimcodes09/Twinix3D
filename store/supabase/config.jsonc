@@ -29,8 +29,7 @@
         "confirmation": { "subject": "{{ .Token }} is your sign-in code", "content_path": "./supabase/templates/code.html" }
       }
     },
-    "sms": { "enabled": false },
-    "mfa": { "max_enrolled_factors": 2, "totp": { "enroll_enabled": true, "verify_enabled": true } }
+    "sms": { "enabled": false }
   },
   // product pictures, 3D files and original models. 50 MB is also the most the free online plan takes
   "storage": { "enabled": true, "file_size_limit": "50MiB", "image_transformation": { "enabled": false }, "s3_protocol": { "enabled": false } },

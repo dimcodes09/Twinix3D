@@ -9,7 +9,7 @@ import { after, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { ask, emptyShop } from '../scripts/pg.mjs'
 if (!/127\.0\.0\.1|localhost/.test(process.env.SUPABASE_URL)) throw Error('Only run this on the local database.')
-const dir = mkdtempSync(join(tmpdir(), 'twinix-launch-')), env = { ...process.env, BACKUPS: dir, LIVE_FILE: join(dir, 'live') }, here = join(dir, 'this-computer'), LOCAL = 'postgresql://postgres:postgres@127.0.0.1:5432/postgres'
+const dir = mkdtempSync(join(tmpdir(), 'twinix-launch-')), env = { ...process.env, BACKUPS: dir, LIVE_FILE: join(dir, 'live') } /* never the real .env.live: these tests must not touch the online shop */, here = join(dir, 'this-computer'), LOCAL = 'postgresql://postgres:postgres@127.0.0.1:5432/postgres'
 const run = (file, ...a) => { const r = spawnSync(process.execPath, [`scripts/${file}.mjs`, ...a], { env, encoding: 'utf8' }); return { code: r.status, says: r.stdout + r.stderr } }
 const live = o => { writeFileSync(env.LIVE_FILE, Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n'), { mode: 0o600 }); const r = run('check-live', 'offline'); for (const [k, v] of Object.entries(o)) if (/SECRET|KEY|PASSWORD|TOKEN|DATABASE/.test(k) && v.length > 8) assert.ok(!r.says.includes(v), k + ' was printed'); return r }
 after(() => rmSync(dir, { recursive: true, force: true }))

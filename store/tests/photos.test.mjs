@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
-import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, staff, totp, wait } from './browser.mjs'
+import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, staff, wait } from './browser.mjs'
 import { png } from './files.mjs'
 import { vase } from '../scripts/maker.mjs'
 registerHooks({ resolve: (s, c, next) => { try { return next(s, c) } catch (e) { if (s.startsWith('.')) return next(s + '.ts', c); throw e } } })
@@ -25,7 +25,7 @@ const done = async id => { for (let i = 0; i < 100; i++) { const r = row(id); if
 async function signedIn(name, role) {
   const { data, error } = await all.auth.admin.generateLink({ type: 'magiclink', email: mail(name) }); assert.ifError(error)
   const db = make(), r = await db.auth.verifyOtp({ email: mail(name), token: data.properties.email_otp, type: 'email' }); assert.ifError(r.error); db.id = r.data.user.id
-  if (role) { good(await all.from('staff').insert({ user_id: db.id, email: mail(name), role })); const f = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'a' }); assert.ifError((await db.auth.mfa.challengeAndVerify({ factorId: f.data.id, code: totp(f.data.totp.secret) })).error) }
+  if (role) { good(await all.from('staff').insert({ user_id: db.id, email: mail(name), role })); assert.ifError((await all.rpc('open_admin', { p_session: JSON.parse(Buffer.from(r.data.session.access_token.split('.')[1], 'base64url')).session_id })).error) }
   return db
 }
 /* the cookies of a customer in Chrome, to ask for things the page never asks for */

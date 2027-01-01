@@ -65,14 +65,3 @@ export async function changePerson(id: string, to: { role?: Role; active?: boole
     revalidatePath('/admin/settings')
   } catch (e) { console.error('changePerson', e); return DOWN }
 }
-/* For a lost phone. Ends their sign-in at once and lets them set up a new authenticator next time. */
-export async function resetAuthenticator(id: string) {
-  try {
-    const me = await needToAct('settings'); if (id === me.id) return 'Another owner has to reset yours.'
-    const { data: person } = await me.db.from('staff').select('email').eq('user_id', id).maybeSingle(); if (!person) return DOWN
-    const all = office(), { data, error } = await all.auth.admin.mfa.listFactors({ userId: id }); if (error) throw error
-    for (const f of data.factors) { const { error } = await all.auth.admin.mfa.deleteFactor({ userId: id, id: f.id }); if (error) throw error }
-    const { error: e2 } = await all.from('audit_log').insert({ actor: me.id, actor_email: me.email, action: 'authenticator reset', target: person.email }); if (e2) throw e2
-    revalidatePath('/admin/settings')
-  } catch (e) { console.error('resetAuthenticator', e); return DOWN }
-}

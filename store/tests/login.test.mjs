@@ -4,9 +4,9 @@ import { unbook } from './books.mjs'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
-import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, totp, wait } from './browser.mjs'
+import { closeChrome, codeFor, mail, openChrome, person, run, site, sql, wait } from './browser.mjs'
 const live = !process.env.DEV, db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } }); let rulesBefore = {}
-const wrong = (c, by = 1) => String((Number(c) + by) % 10 ** c.length).padStart(c.length, '0') // emailed codes have 8 digits, the authenticator's 6
+const wrong = (c, by = 1) => String((Number(c) + by) % 10 ** c.length).padStart(c.length, '0')
 const staleCookie = async p => { // makes the saved session look an hour old, without waiting an hour
   const parts = (await p.cookies()).filter(c => /^tx-/.test(c.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })), c = parts[0], s = JSON.parse(Buffer.from(parts.map(x => x.value).join('').replace('base64-', ''), 'base64url').toString())
   s.expires_at = Math.floor(Date.now() / 1000) - 10; const v = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url')
@@ -14,7 +14,7 @@ const staleCookie = async p => { // makes the saved session look an hour old, wi
   return s.refresh_token
 }
 const tokenIn = async p => JSON.parse(Buffer.from((await p.cookies()).filter(c => /^tx-/.test(c.name)).sort((a, b) => a.name.localeCompare(b.name)).map(x => x.value).join('').replace('base64-', ''), 'base64url').toString()).refresh_token
-let asha, boss, helper, guest, secret, forged
+let asha, boss, helper, guest, forged
 before(async () => {
   rulesBefore = JSON.parse(sql('select row_to_json(s) from public.shop_settings s'))
   const { data } = await db.auth.admin.createUser({ email: mail('boss'), email_confirm: true }); assert.ifError((await db.from('staff').insert({ user_id: data.user.id, email: mail('boss'), role: 'owner' })).error)
@@ -45,11 +45,15 @@ test('admin: a stranger learns nothing', async () => {
   await helper.go('/admin/login'); await helper.type('input[type=email]', mail('stranger')); await helper.click('Send me a code'); await helper.sees('If this email has access'); await wait(700)
   assert.equal((await (await fetch(`http://localhost:54324/api/v1/search?query=to:${mail('stranger')}`)).json()).messages.length, 0); await helper.type('input.code', '12345678'); await helper.sees('wrong or too old')
 })
-test('admin: owner sets up the second step', async () => {
-  await boss.go('/admin'); assert.equal(await boss.js('return location.pathname'), '/admin/login'); await boss.pic('4-admin-login'); await boss.type('input[type=email]', mail('boss')); await boss.click('Send me a code'); await boss.sees('If this email has access'); await boss.type('input.code', await codeFor(mail('boss')))
-  await boss.sees('Set up your second step'); await boss.until('document.querySelector(".qr img")?.naturalWidth>0', 'QR code'); await boss.pic('5-setup'); await boss.go('/admin/accounts'); assert.equal(await boss.js('return location.pathname'), '/admin/login', 'got in without the second step'); await boss.until('document.querySelector(".secret")')
-  secret = await boss.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'); await boss.type('input.code', wrong(totp(secret))); await boss.sees('not right'); await boss.type('input.code', totp(secret)); await boss.until('location.pathname==="/admin"'); await boss.sees('so far'); await boss.pic('6-today')
-  const k = (await boss.cookies()).filter(x => /^tx-/.test(x.name)); assert.ok(k.length && k.every(x => x.name.startsWith('tx-admin') && x.path === '/admin' && x.httpOnly && x.secure === live))
+test('admin: the owner gets in with the emailed code', async () => {
+  await boss.go('/admin'); assert.equal(await boss.js('return location.pathname'), '/admin/login'); await boss.pic('4-admin-login'); await boss.type('input[type=email]', mail('boss')); await boss.click('Send me a code'); await boss.sees('If this email has access'); const c = await codeFor(mail('boss')); await boss.pic('5-code'); await boss.type('input.code', wrong(c)); await boss.sees('wrong or too old'); await boss.go('/admin/accounts'); assert.equal(await boss.js('return location.pathname'), '/admin/login', 'got in without the code')
+  await boss.click('I already have a code'); await boss.sees('First your email'); await boss.type('input[type=email]', mail('boss')); await boss.click('I already have a code'); await boss.type('input.code', c); await boss.until('location.pathname==="/admin"'); await boss.sees('so far'); await boss.pic('6-today')
+  const k = (await boss.cookies()).filter(x => /^tx-/.test(x.name)); assert.ok(k.length && k.every(x => x.name.startsWith('tx-admin') && x.path === '/admin' && x.httpOnly && x.secure === live)); assert.equal(sql(`select string_agg(action, ', ' order by id) from public.audit_log where actor_email = '${mail('boss')}' and action like '%sign%'`), 'wrong sign-in code, signed in')
+})
+test('admin: the owner’s code used in the shop opens only a customer account', async () => {
+  const p = await person(); sql(`delete from auth.one_time_tokens where user_id = (select id from auth.users where email = '${mail('boss')}')`); const { data } = await db.auth.admin.generateLink({ type: 'magiclink', email: mail('boss') })
+  await p.go('/account'); await p.type('input[type=email]', mail('boss')); await p.click('I already have a code'); await p.type('input.code', data.properties.email_otp); await p.sees('Your account')
+  const jar = (await p.cookies()).filter(c => /^tx-shop/.test(c.name)); assert.ok(jar.length); for (const { size, session, ...c } of jar) await p.setCookie({ ...c, name: c.name.replace('tx-shop', 'tx-admin'), path: '/admin', url: site + '/admin' }); await p.go('/admin/customers'); assert.equal(await p.js('return location.pathname'), '/admin/login', 'a customer cookie, renamed, opened the admin')
 })
 test('admin: a saved shop rule shows in the shop at once', async () => {
   await boss.go('/admin/settings'); await boss.type('[name=codLimit]', '-5'); await boss.click('Save'); await boss.sees('whole rupees'); await boss.type('[name=codLimit]', '1750'); await boss.type('[name=freeShippingFrom]', '1234'); await boss.click('Save'); await boss.sees('Saved. The shop uses this now.'); forged = boss.posts.at(-1)
@@ -57,8 +61,7 @@ test('admin: a saved shop rule shows in the shop at once', async () => {
 })
 test('admin: owner adds a helper, who sees only their part', async () => {
   await boss.type('.people input[name=email]', mail('helper')); await boss.type('.people form [name=role]', 'maker'); await boss.click('Add'); await boss.sees('Added.'); await boss.sees(mail('helper')); assert.ok((await boss.js('return document.querySelector(".invite textarea").value')).includes(site + '/admin\n2. Sign in with ' + mail('helper')), 'the invitation'); await boss.sees('runs only on this computer'); await boss.pic('7-settings')
-  await helper.go('/admin/login'); await helper.type('input[type=email]', mail('helper')); await helper.click('Send me a code'); await helper.sees('If this email has access'); await helper.type('input.code', await codeFor(mail('helper'))); await helper.sees('Set up your second step'); await helper.until('document.querySelector(".secret")')
-  await helper.type('input.code', totp(await helper.js('return document.querySelector(".secret").textContent.replace(/\\s/g,"")'))); await helper.until('location.pathname==="/admin/prints"'); assert.deepEqual(await helper.js('return [...document.querySelectorAll(".adm > nav a:not(.logo)")].map(a=>a.textContent.replace(/\\d+$/,""))'), ['Print queue', 'Stock', 'See the shop']); await helper.pic('8-helper')
+  await helper.go('/admin/login'); await helper.type('input[type=email]', mail('helper')); await helper.click('Send me a code'); await helper.sees('If this email has access'); await helper.type('input.code', await codeFor(mail('helper'))); await helper.until('location.pathname==="/admin/prints"'); assert.deepEqual(await helper.js('return [...document.querySelectorAll(".adm > nav a:not(.logo)")].map(a=>a.textContent.replace(/\\d+$/,""))'), ['Print queue', 'Stock', 'See the shop']); await helper.pic('8-helper')
   for (const p of ['', '/accounts', '/customers', '/settings', '/orders', '/products/new']) { await helper.go('/admin' + p); assert.equal(await helper.js('return location.pathname'), '/admin/prints', p + ' is open to a maker') }
 })
 test('forged requests to change shop rules are refused', async () => {
@@ -69,10 +72,10 @@ test('forged requests to change shop rules are refused', async () => {
   await asha.go('/help'); await asha.sees('₹' + rulesBefore.cod_limit.toLocaleString('en-IN'))
 })
 test('admin: switching a helper off locks them out on their next click', async () => {
-  await boss.go('/admin/settings'); await boss.js(`[...document.querySelectorAll('.people li')].find(l=>l.textContent.includes(${JSON.stringify(mail('helper'))})).querySelector('.link').click()`); await boss.sees('Switched off. They are signed out now.'); await helper.go('/admin/stock'); assert.equal(await helper.js('return location.pathname'), '/admin/login'); await helper.sees('First your email')
+  await boss.go('/admin/settings'); await boss.js(`[...document.querySelectorAll('.people li')].find(l=>l.textContent.includes(${JSON.stringify(mail('helper'))})).querySelector('.link').click()`); await boss.sees('Switched off. They are signed out now.'); await helper.go('/admin/stock'); assert.equal(await helper.js('return location.pathname'), '/admin/login'); await helper.sees('We email you a code')
 })
 test('admin: an old session renews, and signing out really ends it', async () => {
-  await staleCookie(boss); await boss.go('/admin/customers'); assert.equal(await boss.js('return location.pathname'), '/admin/customers'); const kept = await boss.cookies(); await boss.click('Sign out'); await boss.until('location.pathname==="/admin/login"'); await boss.sees('First your email'); assert.equal((await boss.cookies()).filter(c => /^tx-/.test(c.name)).length, 0)
+  await staleCookie(boss); await boss.go('/admin/customers'); assert.equal(await boss.js('return location.pathname'), '/admin/customers'); const kept = await boss.cookies(); await boss.click('Sign out'); await boss.until('location.pathname==="/admin/login"'); await boss.sees('We email you a code'); assert.equal((await boss.cookies()).filter(c => /^tx-/.test(c.name)).length, 0)
   for (const { size, session, ...c } of kept) await boss.setCookie({ ...c, url: site + c.path }); await boss.go('/admin/customers'); assert.equal(await boss.js('return location.pathname'), '/admin/login', 'a copied cookie still works after sign out')
 })
 test('guest: buys without an account', async () => {

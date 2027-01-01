@@ -4,8 +4,9 @@ import { okEmail } from '@/lib/contact'
 import { Robot, type RobotApi } from './Robot'
 
 type Say = Promise<string | undefined> // a problem to show, or nothing when it worked
-/* The box for emailed codes (8 digits) and authenticator codes (6). Submits by itself on the last digit. */
-export function CodeBox({ label, onCode, children, button = 'Sign in', digits = 6 }: { digits?: 6 | 8; label: string; onCode: (code: string) => Say; children?: React.ReactNode; button?: string }) {
+const digits = 8
+/* The box for emailed codes. Submits by itself on the last digit. */
+export function CodeBox({ label, onCode, children }: { label: string; onCode: (code: string) => Say; children?: React.ReactNode }) {
   const [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), box = useRef<HTMLInputElement>(null)
   async function go(c: string) {
     if (busy) return
@@ -17,7 +18,7 @@ export function CodeBox({ label, onCode, children, button = 'Sign in', digits = 
   return <form className="form" noValidate onSubmit={e => { e.preventDefault(); go(code) }}>
     <label>{label}<input ref={box} className="code num" autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} readOnly={busy} aria-invalid={!!err} onChange={e => { const c = e.target.value.replace(/\D/g, '').slice(0, digits); setCode(c); if (err) setErr(''); if (c.length === digits && code.length < digits) go(c) }} /></label>
     {err && <p className="err" role="alert">{err}</p>}
-    <button className="btn press" aria-busy={busy}>{busy ? 'Checking' : button}</button>
+    <button className="btn press" aria-busy={busy}>{busy ? 'Checking' : 'Sign in'}</button>
     {children}
   </form>
 }
@@ -33,7 +34,7 @@ export function EmailThenCode({ title, intro, send, check, sentNote }: { title: 
   if (sent) return (
     <div className="form centre"><h1>Check your email</h1>
       <p className="soft">{had ? <>Type the newest code we sent to <b>{sent}</b>.</> : sentNote ?? <>We sent an 8-digit code to <b>{sent}</b>. It works for 10 minutes.</>}</p>
-      <CodeBox digits={8} label="8-digit code" onCode={c => check(sent, c)}>
+      <CodeBox label="8-digit code" onCode={c => check(sent, c)}>
         <p className="soft">Nothing there? Look in spam. {left > 0 ? <span className="num">You can ask again in {left} s.</span> : <button type="button" className="link" disabled={busy} onClick={async () => setAgain(await ask(sent) || 'New code sent. The old one no longer works.')}>Send a new code</button>}</p>
         <p className="soft" role="status">{again}</p>
         <button type="button" className="link" onClick={() => { setSent(''); setAgain('') }}>Use another email</button>
